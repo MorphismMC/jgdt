@@ -9,6 +9,10 @@
 #include "tracy/TracyC.h"
 #include "jgdt_tracy.h"
 
+namespace jgdt_tracy_internal {
+uint64_t connection_id() noexcept;
+} // namespace jgdt_tracy_internal
+
 namespace {
 
 // Leaked-on-purpose singletons: Tracy's profiler flush thread may still read
@@ -70,6 +74,11 @@ TracyCZoneCtx make_zone_ctx(int32_t id, int32_t active, uint64_t connectionId) {
     (void)connectionId;
 #endif
     return ctx;
+}
+
+inline bool matches_connection(uint64_t expectedConnectionId) {
+    return expectedConnectionId != 0ULL
+        && jgdt_tracy_internal::connection_id() == expectedConnectionId;
 }
 
 } // namespace
@@ -156,6 +165,10 @@ JGDT_EXPORT void jgdt_tracy_frame_mark_ptr(uint64_t namePtr) {
 
 JGDT_EXPORT int32_t jgdt_tracy_is_connected(void) {
     return ___tracy_connected();
+}
+
+JGDT_EXPORT uint64_t jgdt_tracy_connection_id(void) {
+    return jgdt_tracy_internal::connection_id();
 }
 
 JGDT_EXPORT int64_t jgdt_tracy_get_time(void) {
@@ -621,11 +634,37 @@ JGDT_EXPORT void jgdt_tracy_gpu_zone_begin(uint64_t srcLocPtr, int32_t queryId, 
     ___tracy_emit_gpu_zone_begin(data);
 }
 
+JGDT_EXPORT int32_t jgdt_tracy_gpu_zone_begin_checked(
+    uint64_t srcLocPtr, int32_t queryId, int32_t contextId, uint64_t connectionId) {
+    const ___tracy_source_location_data* srcloc = as_srcloc(srcLocPtr);
+    if (srcloc == nullptr || !matches_connection(connectionId)) {
+        return 0;
+    }
+    struct ___tracy_gpu_zone_begin_data data{};
+    data.srcloc = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(srcloc));
+    data.queryId = static_cast<uint16_t>(queryId);
+    data.context = static_cast<uint8_t>(contextId);
+    ___tracy_emit_gpu_zone_begin(data);
+    return 1;
+}
+
 JGDT_EXPORT void jgdt_tracy_gpu_zone_end(int32_t queryId, int32_t contextId) {
     struct ___tracy_gpu_zone_end_data data{};
     data.queryId = static_cast<uint16_t>(queryId);
     data.context = static_cast<uint8_t>(contextId);
     ___tracy_emit_gpu_zone_end(data);
+}
+
+JGDT_EXPORT int32_t jgdt_tracy_gpu_zone_end_checked(
+    int32_t queryId, int32_t contextId, uint64_t connectionId) {
+    if (!matches_connection(connectionId)) {
+        return 0;
+    }
+    struct ___tracy_gpu_zone_end_data data{};
+    data.queryId = static_cast<uint16_t>(queryId);
+    data.context = static_cast<uint8_t>(contextId);
+    ___tracy_emit_gpu_zone_end(data);
+    return 1;
 }
 
 JGDT_EXPORT void jgdt_tracy_gpu_time(int64_t gpuTime, int32_t queryId, int32_t contextId) {
@@ -634,6 +673,19 @@ JGDT_EXPORT void jgdt_tracy_gpu_time(int64_t gpuTime, int32_t queryId, int32_t c
     data.queryId = static_cast<uint16_t>(queryId);
     data.context = static_cast<uint8_t>(contextId);
     ___tracy_emit_gpu_time(data);
+}
+
+JGDT_EXPORT int32_t jgdt_tracy_gpu_time_checked(
+    int64_t gpuTime, int32_t queryId, int32_t contextId, uint64_t connectionId) {
+    if (!matches_connection(connectionId)) {
+        return 0;
+    }
+    struct ___tracy_gpu_time_data data{};
+    data.gpuTime = gpuTime;
+    data.queryId = static_cast<uint16_t>(queryId);
+    data.context = static_cast<uint8_t>(contextId);
+    ___tracy_emit_gpu_time(data);
+    return 1;
 }
 
 JGDT_EXPORT void jgdt_tracy_gpu_calibration(int64_t gpuTime, int64_t cpuDelta, int32_t contextId) {

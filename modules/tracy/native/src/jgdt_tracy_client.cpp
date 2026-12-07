@@ -12,4 +12,22 @@ static inline long long _ReadStatusReg(int reg) {
 }
 #endif
 
+#include <cstdint>
+
 #include "TracyClient.cpp"
+
+namespace jgdt_tracy_internal {
+
+uint64_t connection_id() noexcept {
+    auto& profiler = tracy::GetProfiler();
+    if (!profiler.IsConnected()) {
+        return 0ULL;
+    }
+#ifdef TRACY_ON_DEMAND
+    return profiler.ConnectionId();
+#else
+    return 1ULL;
+#endif
+}
+
+} // namespace jgdt_tracy_internal

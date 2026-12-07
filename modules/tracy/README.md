@@ -32,7 +32,8 @@ Supported native classifiers: `natives-windows-x86_64`, `natives-windows-aarch64
 | `TracyFrameMark` (`Tracy.createFrameMark(...)`) | Continuous `frameMark()` and discontinuous `start()` / `end()` / `scope()` frame boundaries |
 | `Tracy.frameImage(...)` | Capture RGBA frame thumbnails from a direct `ByteBuffer`, `byte[]`, or native address |
 | `TracyLock` / `TracySharedLock` | Lock and read/write lock contention tracking (`AutoCloseable` scopes) |
-| `TracyGpuContext` (`Tracy.createGpuContext(...)`) | Custom OpenGL / Vulkan / Direct3D / Metal GPU timeline zones and clock calibration |
+| `TracyGpuContext` (`Tracy.createGpuContext(...)`) | Custom OpenGL / Vulkan / Direct3D / Metal GPU timeline zones, session-guarded `zoneBegin` / `zoneEnd` / `emitGpuTime`, and clock calibration |
+| `Tracy.connectionId()` | Active on-demand capture session identity (`0L` when disconnected/unavailable) |
 | `Tracy.message(...)` / `fiberEnter` / `setThreadName` | Severity-tagged logs (`MessageSeverity`), fiber switching, and thread naming |
 
 ## Usage
@@ -62,6 +63,7 @@ Tracy.frameMark();
 
 - **Unified Facade**: Ships `META-INF/services/net.morphismmc.jgdt.profiler.ProfilerBackend`, automatically discovered when `jgdt-profiler` is on the classpath.
 - **Frame Images**: `Tracy.frameImage(...)` requires `width` and `height` to be positive multiples of `4` (`<= 65535`).
+- **On-Demand Reconnect Safety**: `Tracy.connectionId()` returns `0L` when disconnected or unavailable and a distinct non-zero unsigned 64-bit identity per session (compare with `==`/`!=`). Asynchronous GPU query pipelines should capture `Tracy.connectionId()` before recording queries, pass it to the session-guarded `TracyGpuContext.zoneBegin(..., connectionId)`, `zoneEnd(..., connectionId)`, and `emitGpuTime(..., connectionId)` overloads, and discard/recycle query resources whenever any guarded call returns `false`.
 - **JNI Override**: Set `-Djgdt.jni.path.jgdt_tracy=<path>` or `-Djgdt.jni.path=<path>` to load a custom `jgdt_tracy` shared library.
 
 > [!NOTE]

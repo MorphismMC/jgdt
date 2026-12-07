@@ -43,6 +43,21 @@ public final class Tracy {
         return TracyNatives.ensureLoaded() && TracyNatives.nativeIsConnected();
     }
 
+    /**
+     * Returns the active capture connection identity, or {@code 0L} while disconnected or unavailable.
+     *
+     * <p>Each on-demand Tracy session produces a distinct non-zero identity. Treat the returned
+     * {@code long} as an opaque unsigned 64-bit identifier and compare with {@code ==}/{@code !=}
+     * against {@code 0L} or a previously captured value (never with signed ordering).</p>
+     *
+     * <p>Asynchronous producers such as GPU timestamp queries must record a non-zero identity at
+     * submission and use the session-guarded {@link TracyGpuContext} methods (or discard results
+     * whenever the identity changes) so stale query data is never emitted into a newer session.</p>
+     */
+    public static long connectionId() {
+        return TracyNatives.ensureLoaded() ? TracyNatives.nativeConnectionId() : 0L;
+    }
+
     public static long getTime() {
         return TracyNatives.ensureLoaded() ? TracyNatives.nativeGetTime() : 0L;
     }

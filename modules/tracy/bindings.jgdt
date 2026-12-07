@@ -9,6 +9,7 @@ class TracyNatives
 c_prefix jgdt_tracy_
 
 @critical fn nativeIsConnected() -> bool
+@critical fn nativeConnectionId() -> u64
 @critical fn nativeGetTime() -> i64
 
 @c("jgdt_tracy_intern_string_utf8")
@@ -132,7 +133,10 @@ fn nativeSharedLockCustomName(lockPtr: handle, name: utf8?)
 fn nativeGpuNewContext(gpuTime: i64, period: f32, contextId: u8, flags: u8, type: u8)
 fn nativeGpuContextName(contextId: u8, name: utf8?)
 @critical fn nativeGpuZoneBegin(srcLocPtr: handle, queryId: i16, contextId: u8)
+@critical fn nativeGpuZoneBeginChecked(srcLocPtr: handle, queryId: i16, contextId: u8, connectionId: u64) -> bool
 @critical fn nativeGpuZoneEnd(queryId: i16, contextId: u8)
+@critical fn nativeGpuZoneEndChecked(queryId: i16, contextId: u8, connectionId: u64) -> bool
 @critical fn nativeGpuTime(gpuTime: i64, queryId: i16, contextId: u8)
+@critical fn nativeGpuTimeChecked(gpuTime: i64, queryId: i16, contextId: u8, connectionId: u64) -> bool
 fn nativeGpuCalibration(gpuTime: i64, cpuDelta: i64, contextId: u8)
 fn nativeGpuTimeSync(gpuTime: i64, contextId: u8)

@@ -3,7 +3,12 @@ package net.morphismmc.jgdt.tracy;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
@@ -156,5 +161,66 @@ class TracyTest {
         TracyNatives.nativeFrameImageBuffer(tinyBuf, 6, 6, 0, false);
         TracyNatives.nativeFrameImageBytes(new byte[16], 8, 8, 0, false);
         TracyNatives.nativeFrameImageBytes(new byte[36], 6, 6, 0, false);
+    }
+
+    @Test
+    void connectionIdAndSessionGuardedGpuCallsHandleDisconnectedState() {
+        assertFalse(Tracy.isConnected());
+        assertEquals(0L, Tracy.connectionId());
+        assertEquals(0L, TracyNatives.nativeConnectionId());
+
+        TracyGpuContext gpu = Tracy.createGpuContext(GpuContextType.VULKAN, Tracy.getTime(), 1.0f);
+        assertTrue(gpu.isAvailable());
+        SourceLocation gpuLoc = Tracy.sourceLocation("GuardedGpuPass");
+        assertTrue(gpuLoc.isValid());
+
+        assertFalse(gpu.zoneBegin(gpuLoc, (short) 1, 0L));
+        assertFalse(gpu.zoneBegin(gpuLoc, (short) 1, 1L));
+        assertFalse(gpu.zoneEnd((short) 2, 0L));
+        assertFalse(gpu.zoneEnd((short) 2, 1L));
+        assertFalse(gpu.emitGpuTime((short) 1, Tracy.getTime(), 0L));
+        assertFalse(gpu.emitGpuTime((short) 1, Tracy.getTime(), 1L));
+        assertThrows(NullPointerException.class, () -> gpu.zoneBegin(null, (short) 1, 1L));
+
+        assertFalse(TracyNatives.nativeGpuZoneBeginChecked(0L, (short) 1, gpu.getContextId(), 1L));
+        assertFalse(TracyNatives.nativeGpuZoneEndChecked((short) 1, gpu.getContextId(), 0L));
+        assertFalse(TracyNatives.nativeGpuZoneEndChecked((short) 1, gpu.getContextId(), 1L));
+        assertFalse(TracyNatives.nativeGpuTimeChecked(Tracy.getTime(), (short) 1, gpu.getContextId(), 0L));
+        assertFalse(TracyNatives.nativeGpuTimeChecked(Tracy.getTime(), (short) 1, gpu.getContextId(), 1L));
+
+        TracyGpuContext unavailable = new TracyGpuContext((byte) 0, false);
+        assertFalse(unavailable.zoneBegin(gpuLoc, (short) 1, 1L));
+        assertFalse(unavailable.zoneEnd((short) 2, 1L));
+        assertFalse(unavailable.emitGpuTime((short) 1, Tracy.getTime(), 1L));
+    }
+
+    @Test
+    void standardCallModeForSerialLockEntryPoints() throws Exception {
+        Path bindingsPath = Paths.get("bindings.jgdt");
+        List<String> lines = Files.readAllLines(bindingsPath, StandardCharsets.UTF_8);
+        List<String> mustBeStandard = Arrays.asList(
+                "nativeZoneBegin", "nativeFrameMarkPtr", "nativeFrameMarkStartPtr", "nativeFrameMarkEndPtr");
+        for (String fnName : mustBeStandard) {
+            int fnLineIdx = -1;
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i).contains("fn " + fnName + "(")) {
+                    fnLineIdx = i;
+                    break;
+                }
+            }
+            assertTrue(fnLineIdx >= 0, "Missing declaration for " + fnName + " in bindings.jgdt");
+            assertFalse(lines.get(fnLineIdx).contains("@critical"), fnName + " must remain STANDARD (not @critical)");
+            for (int i = fnLineIdx - 1; i >= 0; i--) {
+                String prev = lines.get(i).trim();
+                if (prev.isEmpty() || prev.startsWith("//")) {
+                    continue;
+                }
+                if (prev.startsWith("@") && !prev.contains(" fn ")) {
+                    assertFalse(prev.startsWith("@critical"), fnName + " must remain STANDARD (not @critical)");
+                    continue;
+                }
+                break;
+            }
+        }
     }
 }
