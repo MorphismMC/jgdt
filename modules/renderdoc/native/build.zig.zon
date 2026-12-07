@@ -1,0 +1,21 @@
+.{
+    .name = .jgdt_renderdoc,
+    .version = "0.1.0",
+    .fingerprint = 0x3637d09474f1cee6,
+    .minimum_zig_version = "0.17.0",
+    // NOTE: .zip archives (not .tar.gz) — keeps archive extraction portable
+    // across Windows and POSIX hosts with identical content hashes.
+    //
+    // Upgrading a dependency, from modules/renderdoc/native/:
+    //   zig fetch --save=renderdoc <new-archive-url>
+    .dependencies = .{
+        .jgdt_native = .{
+            .path = "../../../native",
+        },
+        .renderdoc = .{
+            .url = "https://github.com/baldurk/renderdoc/archive/refs/tags/v1.43.zip",
+            .hash = "N-V-__8AAMljqAz3tGVwSWD2glgr-kwAuKiXsj8URB29oSEc",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

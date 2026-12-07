@@ -24,7 +24,7 @@ import java.security.MessageDigest
 import javax.inject.Inject
 
 /**
- * Invokes `zig build` with the shared native/build.zig to cross-compile one
+ * Invokes `zig build` on a module's `native/build.zig` to cross-compile one
  * jgdt native module for a single target, then emits a `.sha256` sidecar file
  * next to the compiled library for fast streaming verification in NativeLoader.
  */
@@ -47,9 +47,9 @@ abstract class ZigCompileTask : DefaultTask() {
     @get:Input
     abstract val target: Property<NativeTarget>
 
-    /** Module key dispatched via -Dmodule= (e.g. tracy, itt, nvtx, pix, renderdoc, signpost, aftermath). */
+    /** Module key; locates the generated `jgdt_<mod>_jni.c` file. */
     @get:Input
-    abstract val zigModule: Property<String>
+    abstract val moduleName: Property<String>
 
     @get:Input
     abstract val libraryBaseName: Property<String>
@@ -62,10 +62,10 @@ abstract class ZigCompileTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val buildZonFile: RegularFileProperty
 
-    /** Shared C ABI/JNI headers in native/common/. */
+    /** Shared Zig build helper and common headers under root `native/`. */
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    abstract val commonIncludeDir: DirectoryProperty
+    abstract val sharedNativeDir: DirectoryProperty
 
     /** The module's native/ directory (src + vendored includes); tracked for UP-TO-DATE checks. */
     @get:InputDirectory
@@ -109,7 +109,7 @@ abstract class ZigCompileTask : DefaultTask() {
     @TaskAction
     fun compile() {
         val nativeTarget = target.get()
-        val mod = zigModule.get()
+        val mod = moduleName.get()
         val libBase = libraryBaseName.get()
 
         val outRoot = outputRootDir.get().asFile
@@ -137,7 +137,6 @@ abstract class ZigCompileTask : DefaultTask() {
                 "build",
                 "--build-file", buildFile.get().asFile.absolutePath,
                 "--prefix", outRoot.absolutePath,
-                "-Dmodule=$mod",
                 "-Dtarget=${nativeTarget.zigTriple}",
                 "-Doptimize=ReleaseFast",
                 "-Dlibname=$libBase",

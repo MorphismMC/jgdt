@@ -1,0 +1,153 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "JGDT Binding Language (JBL)",
+  "scopeName": "source.jgdt",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#annotations" },
+    { "include": "#directives" },
+    { "include": "#function-declaration" },
+    { "include": "#parameters" },
+    { "include": "#types" },
+    { "include": "#options" },
+    { "include": "#numbers" },
+    { "include": "#operators" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.documentation.jgdt",
+          "match": "///.*$"
+        },
+        {
+          "name": "comment.line.double-slash.jgdt",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.jgdt",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.jgdt",
+          "match": "\\\\[\"\\\\nt]"
+        },
+        {
+          "name": "invalid.illegal.escape.jgdt",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "annotations": {
+      "patterns": [
+        {
+          "match": "(@)(critical_heap|critical|post_load|c)\\b",
+          "captures": {
+            "1": { "name": "punctuation.definition.annotation.jgdt" },
+            "2": { "name": "storage.modifier.annotation.jgdt" }
+          }
+        },
+        {
+          "match": "(@)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "punctuation.definition.annotation.jgdt" },
+            "2": { "name": "entity.name.tag.annotation.jgdt" }
+          }
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "match": "\\b(class)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "keyword.declaration.class.jgdt" },
+            "2": { "name": "entity.name.type.class.jgdt" }
+          }
+        },
+        {
+          "match": "\\b(c_prefix)\\s+([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "captures": {
+            "1": { "name": "keyword.other.jgdt" },
+            "2": { "name": "constant.other.prefix.jgdt" }
+          }
+        }
+      ]
+    },
+    "function-declaration": {
+      "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.function.jgdt" },
+        "2": { "name": "entity.name.function.jgdt" }
+      }
+    },
+    "parameters": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(:)",
+      "captures": {
+        "1": { "name": "variable.parameter.jgdt" },
+        "2": { "name": "punctuation.separator.type.jgdt" }
+      }
+    },
+    "types": {
+      "patterns": [
+        {
+          "name": "storage.type.primitive.jgdt",
+          "match": "\\b(void|handle|bool|u8|i16|i32|u32|i64|u64|f32|f64)\\b"
+        },
+        {
+          "name": "storage.type.string.jgdt",
+          "match": "\\b(utf8|utf16|os_path)\\b"
+        },
+        {
+          "name": "storage.type.generic.jgdt",
+          "match": "\\b(in|out|buffer|borrowed|owned)\\b"
+        }
+      ]
+    },
+    "options": {
+      "name": "keyword.other.option.jgdt",
+      "match": "\\b(count|stack|capacity)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.integer.jgdt",
+      "match": "\\b[0-9]+\\b"
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.jgdt",
+          "match": "->"
+        },
+        {
+          "name": "keyword.operator.nullable.jgdt",
+          "match": "\\?"
+        },
+        {
+          "name": "keyword.operator.assignment.jgdt",
+          "match": "="
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.brackets.round.jgdt",
+          "match": "[()]"
+        },
+        {
+          "name": "punctuation.brackets.angle.jgdt",
+          "match": "[<>]"
+        },
+        {
+          "name": "punctuation.separator.comma.jgdt",
+          "match": ","
+        }
+      ]
+    }
+  }
+}

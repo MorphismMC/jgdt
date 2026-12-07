@@ -13,23 +13,13 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import javax.inject.Inject
 
 /**
- * Serializes the upstream dependency download for a single module:
- * `zig build -Dmodule=<name> -Dfetch_only=true` runs the configure pass, which
- * demands exactly the lazy package that module needs and lets the build
- * runner fetch it. Compile tasks depend on this so parallel builds never race
- * on the same network fetch.
- *
- * Note: `zig build --fetch=needed` is intentionally NOT used here — in Zig
- * 0.17 it only resolves eagerly-declared packages and never observes which
- * lazy dependencies the configure pass demands, so it would fetch nothing.
- *
- * With [fetchAll] enabled the task instead runs `zig build --fetch=all`,
- * pulling every lazy dependency declared in build.zig.zon (CI pre-warm /
- * offline preparation).
+ * Fetches all upstream package dependencies declared in a module's `native/build.zig.zon`.
+ * Modules with no remote `.url` dependencies return immediately without spawning `zig`.
  */
 abstract class FetchNativeDepsTask : DefaultTask() {
 
@@ -45,13 +35,6 @@ abstract class FetchNativeDepsTask : DefaultTask() {
     @get:Input
     @get:Optional
     abstract val zigExecutableOverride: Property<String>
-
-    @get:Input
-    abstract val fetchAll: Property<Boolean>
-
-    @get:Input
-    @get:Optional
-    abstract val zigModule: Property<String>
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.RELATIVE)
@@ -72,6 +55,11 @@ abstract class FetchNativeDepsTask : DefaultTask() {
 
     @TaskAction
     fun fetch() {
+        val zonText = buildZonFile.get().asFile.readText(StandardCharsets.UTF_8)
+        if (!zonText.contains(".url")) {
+            return
+        }
+
         val globalCache = zigGlobalCacheDir.get().asFile.toPath()
         val localCache = zigLocalCacheDir.get().asFile.toPath()
         val pkgDir = zigPkgDir.get().asFile.toPath()
@@ -81,20 +69,13 @@ abstract class FetchNativeDepsTask : DefaultTask() {
 
         val zigExe = zigService.get().resolveZigExecutable()
 
-        val args = mutableListOf(
-            "build",
-            "--build-file", buildFile.get().asFile.absolutePath,
-        )
-        if (fetchAll.get()) {
-            args.add("--fetch=all")
-        } else {
-            args.add("-Dmodule=${zigModule.get()}")
-            args.add("-Dfetch_only=true")
-        }
-
         execOps.exec {
             executable = zigExe.absolutePath
-            this.args = args
+            args = listOf(
+                "build",
+                "--build-file", buildFile.get().asFile.absolutePath,
+                "--fetch=all",
+            )
             environment("ZIG_GLOBAL_CACHE_DIR", globalCache.toAbsolutePath().toString())
             environment("ZIG_LOCAL_CACHE_DIR", localCache.toAbsolutePath().toString())
             environment("ZIG_LOCAL_PKG_DIR", pkgDir.toAbsolutePath().toString())

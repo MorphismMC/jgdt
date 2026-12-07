@@ -1,0 +1,23 @@
+.{
+    .name = .jgdt_nvtx,
+    .version = "0.1.0",
+    .fingerprint = 0x3e6b1823b8fa0c24,
+    .minimum_zig_version = "0.17.0",
+    // NOTE: .zip archives (not .tar.gz) — upstream repos (e.g. rust/ in nvtx)
+    // contain symlinks that cannot be materialized on Windows hosts without
+    // privilege. Zip entries are extracted as regular files, keeping the build
+    // portable and the content hash identical across host OSes.
+    //
+    // Upgrading a dependency, from modules/nvtx/native/:
+    //   zig fetch --save=nvtx <new-archive-url>
+    .dependencies = .{
+        .jgdt_native = .{
+            .path = "../../../native",
+        },
+        .nvtx = .{
+            .url = "https://github.com/NVIDIA/NVTX/archive/refs/tags/v3.7.0.zip",
+            .hash = "N-V-__8AAHz5EQFrkrpCLBZNEgxsfDgtvDAV9B4ysvRZUx_A",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

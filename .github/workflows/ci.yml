@@ -36,6 +36,14 @@ jobs:
           path: ~/.gradle/caches/jgdt-zig
           key: jgdt-zig-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
+      - name: Cache Zig upstream packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/jgdt-zig-pkg
+          key: jgdt-zig-pkg-${{ runner.os }}-${{ hashFiles('modules/*/native/build.zig.zon') }}
+          restore-keys: |
+            jgdt-zig-pkg-${{ runner.os }}-
+
       - name: Build, test, and verify all modules and samples
         shell: bash
         run: ./gradlew :build-logic:conventions:test check build publishToMavenLocal :samples:lwjgl3-vulkan:run --args="--headless-verify" -Pjgdt.allTargets=true --max-workers=2
@@ -77,6 +85,14 @@ jobs:
         with:
           path: ~/.gradle/caches/jgdt-zig
           key: jgdt-zig-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Cache Zig upstream packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/jgdt-zig-pkg
+          key: jgdt-zig-pkg-${{ runner.os }}-${{ hashFiles('modules/*/native/build.zig.zon') }}
+          restore-keys: |
+            jgdt-zig-pkg-${{ runner.os }}-
 
       - name: Run all module tests on a JDK ${{ matrix.jdk }} test JVM (JNI path, no FFM)
         shell: bash

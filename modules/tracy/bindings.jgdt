@@ -1,0 +1,138 @@
+/// Plain-C ABI for jgdt_tracy: consumed by the Java 25+ Panama FFM fast path
+/// and by the thin JNI shell in jgdt_tracy_jni.c. No JNI types appear here.
+///
+/// *_utf8 entry points intern their string argument internally (Tracy retains
+/// the pointer for the lifetime of the profiler session), so transient
+/// marshalling memory can be released immediately after the call.
+
+class TracyNatives
+c_prefix jgdt_tracy_
+
+@critical fn nativeIsConnected() -> bool
+@critical fn nativeGetTime() -> i64
+
+@c("jgdt_tracy_intern_string_utf8")
+fn nativeInternString(value: utf8?) -> u64
+
+@c("jgdt_tracy_alloc_source_location_utf8")
+fn nativeAllocSourceLocation(name: utf8?, function: utf8?, file: utf8?, line: i32, color: i32) -> u64
+
+// Hot zone/plot/gpu leaf functions use @critical under -DTRACY_ON_DEMAND:
+// disconnected calls return via atomic check without locking; when connected under
+// -DTRACY_FIBERS, zone ops still take Tracy's m_serialLock via QueueSerial().
+@critical fn nativeZoneBeginRaw(srcLocPtr: handle) -> u64
+@critical fn nativeZoneEndRaw(token: handle)
+
+// Keep STANDARD: acquires m_serialLock under -DTRACY_FIBERS and Tracy.zone() already
+// allocates ZoneScope (zero-alloc callers use nativeZoneBeginRaw).
+fn nativeZoneBegin(srcLocPtr: handle, active: bool, outCtx2: out<u64, 2>)
+@critical fn nativeZoneEnd(id: i32, active: bool, connectionId: u64)
+fn nativeZoneText(id: i32, active: bool, connectionId: u64, text: utf8?)
+fn nativeZoneName(id: i32, active: bool, connectionId: u64, name: utf8?)
+@critical fn nativeZoneColor(id: i32, active: bool, connectionId: u64, color: i32)
+@critical fn nativeZoneValue(id: i32, active: bool, connectionId: u64, value: u64)
+
+@c("jgdt_tracy_frame_mark_utf8")
+fn nativeFrameMark(name: utf8?)
+
+// Frame marks run once per frame and always acquire m_serialLock when connected.
+fn nativeFrameMarkPtr(namePtr: handle)
+
+@c("jgdt_tracy_frame_mark_start_utf8")
+fn nativeFrameMarkStart(name: utf8?)
+
+fn nativeFrameMarkStartPtr(namePtr: handle)
+
+@c("jgdt_tracy_frame_mark_end_utf8")
+fn nativeFrameMarkEnd(name: utf8?)
+
+fn nativeFrameMarkEndPtr(namePtr: handle)
+fn nativeFrameImagePtr(ptr: handle, width: i32, height: i32, offset: i32, flip: bool)
+
+@c("jgdt_tracy_frame_image_buf")
+fn nativeFrameImageBuffer(directBuf: buffer(capacity), width: i32, height: i32, offset: i32, flip: bool)
+
+fn nativeFrameImageBytes(rgbaBytes: in<u8>(count), width: i32, height: i32, offset: i32, flip: bool)
+
+@c("jgdt_tracy_plot_double_utf8")
+fn nativePlotDouble(name: utf8?, value: f64)
+
+@critical fn nativePlotDoublePtr(namePtr: handle, value: f64)
+
+@c("jgdt_tracy_plot_float_utf8")
+fn nativePlotFloat(name: utf8?, value: f32)
+
+@critical fn nativePlotFloatPtr(namePtr: handle, value: f32)
+
+@c("jgdt_tracy_plot_long_utf8")
+fn nativePlotLong(name: utf8?, value: i64)
+
+@critical fn nativePlotLongPtr(namePtr: handle, value: i64)
+
+@c("jgdt_tracy_plot_config_utf8")
+fn nativePlotConfig(name: utf8?, format: i32, step: bool, fill: bool, color: i32)
+
+fn nativePlotConfigPtr(namePtr: handle, format: i32, step: bool, fill: bool, color: i32)
+
+@c("jgdt_tracy_message_utf8")
+fn nativeMessage(text: utf8?, color: i32)
+
+@c("jgdt_tracy_message_severity_utf8")
+fn nativeMessageSeverity(severity: i32, text: utf8?, color: i32)
+
+@c("jgdt_tracy_app_info_utf8")
+fn nativeAppInfo(text: utf8?)
+
+@c("jgdt_tracy_set_thread_name_utf8")
+fn nativeSetThreadName(name: utf8?)
+
+@c("jgdt_tracy_fiber_enter_utf8")
+fn nativeFiberEnter(name: utf8?)
+
+fn nativeFiberLeave()
+
+fn nativeMemoryAlloc(ptr: handle, size: i64)
+fn nativeMemoryFree(ptr: handle)
+
+@c("jgdt_tracy_memory_alloc_named_utf8")
+fn nativeMemoryAllocNamed(ptr: handle, size: i64, name: utf8?)
+
+fn nativeMemoryAllocNamedPtr(ptr: handle, size: u64, namePtr: handle)
+
+@c("jgdt_tracy_memory_free_named_utf8")
+fn nativeMemoryFreeNamed(ptr: handle, name: utf8?)
+
+fn nativeMemoryFreeNamedPtr(ptr: handle, namePtr: handle)
+
+@c("jgdt_tracy_memory_discard_utf8")
+fn nativeMemoryDiscard(name: utf8?)
+
+fn nativeMemoryDiscardPtr(namePtr: handle)
+
+fn nativeLockAnnounce(srcLocPtr: handle) -> u64
+fn nativeLockTerminate(lockPtr: handle)
+fn nativeLockBeforeLock(lockPtr: handle) -> bool
+fn nativeLockAfterLock(lockPtr: handle)
+fn nativeLockBeforeUnlock(lockPtr: handle)
+fn nativeLockAfterTryLock(lockPtr: handle, acquired: bool)
+fn nativeLockCustomName(lockPtr: handle, name: utf8?)
+
+fn nativeSharedLockAnnounce(srcLocPtr: handle) -> u64
+fn nativeSharedLockTerminate(lockPtr: handle)
+fn nativeSharedLockBeforeLock(lockPtr: handle) -> bool
+fn nativeSharedLockAfterLock(lockPtr: handle)
+fn nativeSharedLockBeforeUnlock(lockPtr: handle)
+fn nativeSharedLockAfterTryLock(lockPtr: handle, acquired: bool)
+fn nativeSharedLockBeforeSharedLock(lockPtr: handle) -> bool
+fn nativeSharedLockAfterSharedLock(lockPtr: handle)
+fn nativeSharedLockBeforeSharedUnlock(lockPtr: handle)
+fn nativeSharedLockAfterTrySharedLock(lockPtr: handle, acquired: bool)
+fn nativeSharedLockCustomName(lockPtr: handle, name: utf8?)
+
+fn nativeGpuNewContext(gpuTime: i64, period: f32, contextId: u8, flags: u8, type: u8)
+fn nativeGpuContextName(contextId: u8, name: utf8?)
+@critical fn nativeGpuZoneBegin(srcLocPtr: handle, queryId: i16, contextId: u8)
+@critical fn nativeGpuZoneEnd(queryId: i16, contextId: u8)
+@critical fn nativeGpuTime(gpuTime: i64, queryId: i16, contextId: u8)
+fn nativeGpuCalibration(gpuTime: i64, cpuDelta: i64, contextId: u8)
+fn nativeGpuTimeSync(gpuTime: i64, contextId: u8)

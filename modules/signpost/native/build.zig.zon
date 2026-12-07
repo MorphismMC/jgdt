@@ -1,0 +1,12 @@
+.{
+    .name = .jgdt_signpost,
+    .version = "0.1.0",
+    .fingerprint = 0xa19aeb98d563bc95,
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .jgdt_native = .{
+            .path = "../../../native",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

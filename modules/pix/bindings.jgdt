@@ -1,0 +1,31 @@
+/// Plain-C ABI for jgdt_pix: consumed by the Java 25+ Panama FFM fast path
+/// and by the thin JNI shell in jgdt_pix_jni.c. No JNI types appear here.
+///
+/// PIX's capture and counter APIs take wchar_t strings on Windows, so the ABI
+/// exposes UTF-16 (uint16_t) / OS-path entry points to avoid lossy ANSI
+/// transcoding while keeping JNI and FFM marshalling identical.
+
+class PixNatives
+c_prefix jgdt_pix_
+
+fn nativeAttach() -> handle
+fn nativeLoadDefault() -> handle
+fn nativeLoadPath(explicitPath: os_path) -> handle
+fn nativeLoadCapturer(gpuCapturer: bool) -> bool
+
+@c("jgdt_pix_begin_event_utf8")
+fn nativeBeginEvent(handle: handle, color: u64, name: utf8)
+
+fn nativeEndEvent(handle: handle)
+
+@c("jgdt_pix_set_marker_utf8")
+fn nativeSetMarker(handle: handle, color: u64, name: utf8)
+
+@c("jgdt_pix_report_counter_utf16")
+fn nativeReportCounter(handle: handle, name: utf16, value: f32)
+
+fn nativeBeginCapture(handle: handle, flags: i32, fileName: os_path?) -> i32
+fn nativeEndCapture(handle: handle, discard: bool) -> i32
+fn nativeGetCaptureState(handle: handle) -> i32
+fn nativeGpuCaptureNextFrames(handle: handle, fileName: os_path?, numFrames: i32) -> i32
+fn nativeSetTargetWindow(handle: handle, hwnd: u64) -> i32

@@ -1,0 +1,24 @@
+.{
+    .name = .jgdt_tracy,
+    .version = "0.1.0",
+    .fingerprint = 0x4f6b8e0a67c61bf1,
+    .minimum_zig_version = "0.17.0",
+    // NOTE: .zip archives (not .tar.gz) — upstream repos may contain symlinks
+    // that cannot be materialized on Windows hosts without privilege. Zip
+    // entries are extracted as regular files, keeping the build portable and
+    // the content hash identical across host OSes. (.tar.gz archives also carry
+    // a pax_global_header member that breaks Zig's top-level-dir detection.)
+    //
+    // Upgrading a dependency, from modules/tracy/native/:
+    //   zig fetch --save=tracy <new-archive-url>
+    .dependencies = .{
+        .jgdt_native = .{
+            .path = "../../../native",
+        },
+        .tracy = .{
+            .url = "https://github.com/wolfpld/tracy/archive/refs/tags/v0.15.0.zip",
+            .hash = "N-V-__8AABliiwINsxd0JlQwa91JejjvuOTL4S_Y6biDBTQG",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

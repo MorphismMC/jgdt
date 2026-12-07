@@ -6,3 +6,6 @@
 
 # Never treat jars as text (gradle-wrapper.jar is committed).
 *.jar binary
+
+# Syntax highlighting for JGDT Binding Language (JBL, .jgdt) files on GitHub.
+*.jgdt linguist-language=Rust

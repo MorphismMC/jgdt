@@ -1,0 +1,54 @@
+class NvtxNatives
+c_prefix jgdt_nvtx_
+
+@post_load("jgdt.nvtx.path")
+fn nativeSetInjectionPath(path: os_path)
+
+@c("jgdt_nvtx_range_push_utf8")
+fn nativeRangePush(message: utf8?, argbColor: i32, category: i32) -> i32
+
+fn nativeRangePop() -> i32
+
+@c("jgdt_nvtx_range_start_utf8")
+fn nativeRangeStart(message: utf8?, argbColor: i32, category: i32) -> handle
+
+fn nativeRangeEnd(rangeId: handle)
+
+@c("jgdt_nvtx_mark_utf8")
+fn nativeMark(message: utf8?, argbColor: i32, category: i32)
+
+@c("jgdt_nvtx_name_category_utf8")
+fn nativeNameCategory(category: i32, name: utf8?)
+
+@c("jgdt_nvtx_name_current_thread_utf8")
+fn nativeNameCurrentThread(name: utf8?)
+
+@c("jgdt_nvtx_domain_create_utf8")
+fn nativeDomainCreate(name: utf8) -> handle
+
+fn nativeDomainDestroy(domainHandle: handle)
+
+@c("jgdt_nvtx_domain_register_string_utf8")
+fn nativeDomainRegisterString(domainHandle: handle, str: utf8) -> handle
+
+@c("jgdt_nvtx_domain_range_push_utf8")
+fn nativeDomainRangePush(domainHandle: handle, message: utf8?, argbColor: i32, category: i32) -> i32
+
+@c("jgdt_nvtx_domain_range_push_reg")
+fn nativeDomainRangePushRegistered(domainHandle: handle, strHandle: handle, argbColor: i32, category: i32) -> i32
+
+fn nativeDomainRangePop(domainHandle: handle) -> i32
+
+@c("jgdt_nvtx_domain_range_start_utf8")
+fn nativeDomainRangeStart(domainHandle: handle, message: utf8?, argbColor: i32, category: i32) -> handle
+
+fn nativeDomainRangeEnd(domainHandle: handle, rangeId: handle)
+
+@c("jgdt_nvtx_domain_mark_utf8")
+fn nativeDomainMark(domainHandle: handle, message: utf8?, argbColor: i32, category: i32)
+
+@c("jgdt_nvtx_domain_mark_reg")
+fn nativeDomainMarkRegistered(domainHandle: handle, strHandle: handle, argbColor: i32, category: i32)
+
+@c("jgdt_nvtx_domain_name_category_utf8")
+fn nativeDomainNameCategory(domainHandle: handle, category: i32, name: utf8?)

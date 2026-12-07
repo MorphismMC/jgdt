@@ -1,0 +1,36 @@
+class IttNatives
+c_prefix jgdt_itt_
+
+@post_load("jgdt.itt.path")
+fn nativeSetCollectorPath(path: os_path)
+
+@c("jgdt_itt_domain_create_utf8")
+fn nativeDomainCreate(name: utf8) -> handle
+
+@critical fn nativeDomainSetEnabled(domainHandle: handle, enabled: bool)
+@critical fn nativeDomainIsEnabled(domainHandle: handle) -> bool
+
+@c("jgdt_itt_string_handle_create_utf8")
+fn nativeStringHandleCreate(value: utf8) -> handle
+
+@critical fn nativeTaskBegin(domainHandle: handle, stringHandle: handle)
+@critical fn nativeTaskEnd(domainHandle: handle)
+@critical fn nativeFrameBegin(domainHandle: handle)
+@critical fn nativeFrameEnd(domainHandle: handle)
+@critical fn nativeMarker(domainHandle: handle, stringHandle: handle, scope: i32)
+
+@c("jgdt_itt_counter_create_utf8")
+fn nativeCounterCreate(name: utf8, domainName: utf8, metadataType: i32) -> handle
+
+@critical fn nativeCounterSetLong(counterHandle: handle, type: i32, value: i64)
+@critical fn nativeCounterSetDouble(counterHandle: handle, type: i32, value: f64)
+@critical fn nativeCounterIncDelta(counterHandle: handle, delta: u64)
+@critical fn nativeCounterDecDelta(counterHandle: handle, delta: u64)
+fn nativeCounterDestroy(counterHandle: handle)
+
+@c("jgdt_itt_thread_set_name_utf8")
+fn nativeThreadSetName(name: utf8)
+
+fn nativePause()
+fn nativeResume()
+fn nativeDetach()

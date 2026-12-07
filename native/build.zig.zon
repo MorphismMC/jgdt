@@ -3,42 +3,5 @@
     .version = "0.1.0",
     .fingerprint = 0xeabda8430a34608d,
     .minimum_zig_version = "0.17.0",
-    // NOTE: .zip archives (not .tar.gz) — upstream repos contain symlinks under
-    // rust/ (ittapi, nvtx) that cannot be materialized on Windows hosts without
-    // privilege. Zip entries are extracted as regular files, keeping the build
-    // portable and the content hash identical across host OSes.
-    // (.tar.gz archives additionally carry a pax_global_header member that
-    // breaks Zig's top-level-dir detection, producing a nested layout that
-    // would invalidate dep.path() lookups in build.zig.)
-    //
-    // Upgrading a dependency, from the native/ directory:
-    //   zig fetch --save=<dep_name> <new-archive-url>
-    // rewrites .url and .hash in place (verified: for .zip URLs the computed
-    // hash matches what `zig build` validates). Alternatively edit .url and
-    // copy the computed hash from the `zig build` hash-mismatch error.
-    // Then verify with: ./gradlew :modules:<module>:check
-    // CI pre-warm / offline prep: ./gradlew fetchAllNativeDeps
-    .dependencies = .{
-        .tracy = .{
-            .url = "https://github.com/wolfpld/tracy/archive/refs/tags/v0.15.0.zip",
-            .hash = "N-V-__8AABliiwINsxd0JlQwa91JejjvuOTL4S_Y6biDBTQG",
-            .lazy = true,
-        },
-        .ittapi = .{
-            .url = "https://github.com/intel/ittapi/archive/refs/tags/v3.28.4.zip",
-            .hash = "N-V-__8AAMQ7HABsNaD8wPdNc8T_oOW01oJ1-FJWe1htONuV",
-            .lazy = true,
-        },
-        .nvtx = .{
-            .url = "https://github.com/NVIDIA/NVTX/archive/refs/tags/v3.7.0.zip",
-            .hash = "N-V-__8AAHz5EQFrkrpCLBZNEgxsfDgtvDAV9B4ysvRZUx_A",
-            .lazy = true,
-        },
-        .renderdoc = .{
-            .url = "https://github.com/baldurk/renderdoc/archive/refs/tags/v1.43.zip",
-            .hash = "N-V-__8AAMljqAz3tGVwSWD2glgr-kwAuKiXsj8URB29oSEc",
-            .lazy = true,
-        },
-    },
-    .paths = .{ "build.zig", "build.zig.zon" },
+    .paths = .{ "build.zig", "build.zig.zon", "common" },
 }

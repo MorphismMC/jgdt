@@ -1,0 +1,18 @@
+/// Plain-C ABI for jgdt_signpost: consumed by the Java 25+ Panama FFM fast path
+/// and by the thin JNI shell in jgdt_signpost_jni.c. No JNI types appear here.
+
+class SignpostNatives
+c_prefix jgdt_signpost_
+
+fn nativeIsAvailable() -> bool
+fn nativeCreateLog(subsystem: utf8, category: utf8) -> handle
+fn nativeReleaseLog(handle: handle)
+fn nativeIsEnabled(handle: handle) -> bool
+fn nativeGenerateId(handle: handle) -> u64
+fn nativeMakeIdWithPointer(handle: handle, pointer: u64) -> u64
+fn nativeBeginInterval(handle: handle, signpostId: u64, kind: i32, message: utf8?)
+fn nativeEndInterval(handle: handle, signpostId: u64, kind: i32, message: utf8?)
+fn nativeEmitEvent(handle: handle, signpostId: u64, kind: i32, message: utf8?)
+fn nativeEmitFrame(handle: handle, frameIndex: i64)
+fn nativeEmitPlotDouble(handle: handle, name: utf8, value: f64)
+fn nativeEmitPlotLong(handle: handle, name: utf8, value: i64)

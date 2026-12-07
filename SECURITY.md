@@ -34,7 +34,7 @@ We will acknowledge receipt, investigate the report, and coordinate a fix and ad
 ### Build-Time Supply Chain
 
 - **Toolchain verification**: `ZigToolchainService` verifies downloaded Zig `0.17.1` archives against pinned SHA-256 checksums before use.
-- **Content-hashed native dependencies**: Upstream C/C++ dependencies in `native/build.zig.zon` are pinned by immutable archive URLs and Zig content hashes.
+- **Content-hashed native dependencies**: Upstream C/C++ dependencies in each module's `native/build.zig.zon` are pinned by immutable archive URLs and Zig content hashes.
 - **Signed multi-target releases**: `JgdtZigJniPlugin` and `JgdtPublishPlugin` reject remote `publish` runs unless `-Pjgdt.allTargets=true` (or `-Pjgdt.allowPartialPublish=true`) and a PGP signing key are supplied.
 
 ### Runtime Native Extraction (`NativeLoader`)

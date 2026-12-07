@@ -3,7 +3,9 @@ package net.morphismmc.jgdt.buildlogic
 import org.gradle.api.JavaVersion
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.file.Directory
+import org.gradle.api.plugins.BasePluginExtension
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.SourceSetContainer
@@ -104,12 +106,21 @@ class JgdtJavaLibraryPlugin : Plugin<Project> {
         project.pluginManager.apply("java-library")
         project.pluginManager.apply(JgdtSpotlessPlugin::class.java)
 
-        project.group = project.providers.gradleProperty("jgdt.group").orElse("net.morphismmc.jgdt").get()
+        val groupName = project.providers.gradleProperty("jgdt.group").orElse("net.morphismmc.jgdt").get()
+        project.group = groupName
+
+        project.extensions.configure(BasePluginExtension::class.java) {
+            archivesName.convention("jgdt-${project.name}")
+        }
 
         project.extensions.configure(JavaPluginExtension::class.java) {
             withSourcesJar()
             withJavadocJar()
         }
+
+        val libsCatalog = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
+        project.dependencies.add("testImplementation", libsCatalog.findLibrary("junit-jupiter").get())
+        project.dependencies.add("testRuntimeOnly", libsCatalog.findLibrary("junit-platform-launcher").get())
 
         project.tasks.named("compileJava", JavaCompile::class.java) {
             options.release.set(8)
@@ -120,6 +131,12 @@ class JgdtJavaLibraryPlugin : Plugin<Project> {
         project.tasks.named("compileTestJava", JavaCompile::class.java) {
             options.release.set(8)
             options.encoding = "UTF-8"
+        }
+
+        project.tasks.named("jar", Jar::class.java) {
+            manifest {
+                attributes(mapOf("Automatic-Module-Name" to "$groupName.${project.name}"))
+            }
         }
 
         project.tasks.withType(Javadoc::class.java).configureEach {
@@ -135,11 +152,12 @@ class JgdtJavaLibraryPlugin : Plugin<Project> {
             }
         }
 
+        val rootDir = project.isolated.rootProject.projectDirectory
         project.tasks.withType(Jar::class.java).configureEach {
             isPreserveFileTimestamps = false
             isReproducibleFileOrder = true
             into("META-INF") {
-                from(project.rootProject.layout.projectDirectory.files("LICENSE", "NOTICE"))
+                from(rootDir.file("LICENSE"), rootDir.file("NOTICE"))
             }
         }
 

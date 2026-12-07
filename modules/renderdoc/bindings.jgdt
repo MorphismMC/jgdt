@@ -1,0 +1,48 @@
+class RenderDocNatives
+c_prefix jgdt_renderdoc_
+
+fn nativeAttach() -> handle
+fn nativeLoadDefault() -> handle
+fn nativeLoadPath(explicitPath: os_path) -> handle
+fn nativeEnableVulkanImplicitLayer() -> bool
+@critical fn nativeDevicePointerFromVkInstance(vkInstance: handle) -> handle
+@critical_heap fn nativeGetApiVersion(handle: handle, outVersion3: out<i32, 3>)
+
+fn nativeSetCaptureOptionU32(handle: handle, option: i32, value: i32) -> bool
+fn nativeSetCaptureOptionF32(handle: handle, option: i32, value: f32) -> bool
+fn nativeGetCaptureOptionU32(handle: handle, option: i32) -> i32
+fn nativeGetCaptureOptionF32(handle: handle, option: i32) -> f32
+fn nativeSetFocusToggleKeys(handle: handle, keys: in<i32>(count)?)
+fn nativeSetCaptureKeys(handle: handle, keys: in<i32>(count)?)
+fn nativeGetOverlayBits(handle: handle) -> i32
+fn nativeMaskOverlayBits(handle: handle, andMask: i32, orMask: i32)
+fn nativeRemoveHooks(handle: handle)
+fn nativeUnloadCrashHandler(handle: handle)
+fn nativeSetCaptureFilePathTemplate(handle: handle, pathTemplate: utf8?)
+fn nativeGetCaptureFilePathTemplate(handle: handle) -> borrowed<utf8>
+fn nativeGetNumCaptures(handle: handle) -> i32
+
+@c("jgdt_renderdoc_get_capture_alloc")
+fn nativeGetCapture(handle: handle, index: i32, outTimestamp1: out<u64, 1>?) -> owned<utf8>(jgdt_renderdoc_free_string)
+
+fn nativeSetCaptureFileComments(handle: handle, filePath: utf8?, comments: utf8?)
+fn nativeIsTargetControlConnected(handle: handle) -> bool
+fn nativeLaunchReplayUI(handle: handle, connectTargetControl: bool, cmdline: utf8?) -> i32
+fn nativeShowReplayUI(handle: handle) -> bool
+fn nativeSetActiveWindow(handle: handle, device: handle, wndHandle: handle)
+fn nativeTriggerCapture(handle: handle)
+fn nativeTriggerMultiFrameCapture(handle: handle, numFrames: i32)
+fn nativeStartFrameCapture(handle: handle, device: handle, wndHandle: handle)
+fn nativeIsFrameCapturing(handle: handle) -> bool
+fn nativeEndFrameCapture(handle: handle, device: handle, wndHandle: handle) -> bool
+fn nativeDiscardFrameCapture(handle: handle, device: handle, wndHandle: handle) -> bool
+fn nativeSetCaptureTitle(handle: handle, title: utf8?)
+
+fn nativeSetObjectAnnotationString(handle: handle, device: handle, objectPtr: handle, key: utf8?, value: utf8?) -> i32
+fn nativeSetObjectAnnotationScalar(handle: handle, device: handle, objectPtr: handle, key: utf8?, type: i32, ival: i64, dval: f64) -> i32
+fn nativeSetGLObjectAnnotationString(handle: handle, device: handle, glIdentifier: u32, glName: u32, key: utf8?, value: utf8?) -> i32
+fn nativeClearGLObjectAnnotation(handle: handle, device: handle, glIdentifier: u32, glName: u32, key: utf8?) -> i32
+fn nativeSetCommandAnnotationString(handle: handle, device: handle, queueOrCmdBuf: handle, key: utf8?, value: utf8?) -> i32
+fn nativeSetCommandAnnotationScalar(handle: handle, device: handle, queueOrCmdBuf: handle, key: utf8?, type: i32, ival: i64, dval: f64) -> i32
+fn nativeSetCommandAnnotationFloatVec(handle: handle, device: handle, queueOrCmdBuf: handle, key: utf8?, vec: in<f32>(count)?) -> i32
+fn nativeSetCommandAnnotationIntVec(handle: handle, device: handle, queueOrCmdBuf: handle, key: utf8?, vec: in<i32>(count)?) -> i32

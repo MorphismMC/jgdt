@@ -1,0 +1,23 @@
+.{
+    .name = .jgdt_itt,
+    .version = "0.1.0",
+    .fingerprint = 0x3d7cfcbefa772161,
+    .minimum_zig_version = "0.17.0",
+    // NOTE: .zip archives (not .tar.gz) — upstream repos (e.g. rust/ in ittapi)
+    // contain symlinks that cannot be materialized on Windows hosts without
+    // privilege. Zip entries are extracted as regular files, keeping the build
+    // portable and the content hash identical across host OSes.
+    //
+    // Upgrading a dependency, from modules/itt/native/:
+    //   zig fetch --save=ittapi <new-archive-url>
+    .dependencies = .{
+        .jgdt_native = .{
+            .path = "../../../native",
+        },
+        .ittapi = .{
+            .url = "https://github.com/intel/ittapi/archive/refs/tags/v3.28.4.zip",
+            .hash = "N-V-__8AAMQ7HABsNaD8wPdNc8T_oOW01oJ1-FJWe1htONuV",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}

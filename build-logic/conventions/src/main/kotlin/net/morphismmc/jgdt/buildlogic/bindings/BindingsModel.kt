@@ -5,8 +5,8 @@ import java.io.Serializable
 /**
  * Declarative single-source-of-truth model for one native binding surface.
  *
- * A typed Kotlin spec in `specs/` defines the 1:1 transport boundary once, and
- * `GenerateBindingsTask` emits all four artifacts that must never diverge:
+ * Parsed from a module's `bindings.jgdt` (JGDT Binding Language / JBL) file by [BindingsParser], then
+ * consumed by `GenerateBindingsTask` to emit all four synchronized artifacts:
  *  - Plain-C ABI header `jgdt_<mod>.h`
  *  - Thin JNI forwarding shell `jgdt_<mod>_jni.c`
  *  - Java 8 `*Natives.java`
@@ -177,26 +177,9 @@ data class BindingsModel(
     val postLoadMethod: String?,
     val functions: List<BindingFnModel>,
     val headerDoc: String? = null,
-) : Serializable
+) : Serializable {
 
-/* ---------------- Kotlin DSL ---------------- */
-
-private val IDENT_REGEX = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
-
-fun bindingsSpec(nativesClass: String, block: JgdtBindingsSpec.() -> Unit): BindingsModel =
-    JgdtBindingsSpec(nativesClass).apply(block).toModel()
-
-class JgdtBindingsSpec(val nativesClass: String) {
-    var postLoadProperty: String? = null
-    var postLoadMethod: String? = null
-    var headerDoc: String? = null
-    val functions = mutableListOf<BindingFnDsl>()
-
-    fun fn(name: String, cSymbol: String, block: BindingFnDsl.() -> Unit = {}) {
-        functions += BindingFnDsl(name, cSymbol).apply(block)
-    }
-
-    internal fun toModel(): BindingsModel {
+    fun validate(): BindingsModel {
         require(IDENT_REGEX.matches(nativesClass)) {
             "Invalid nativesClass identifier '$nativesClass'"
         }
@@ -206,15 +189,14 @@ class JgdtBindingsSpec(val nativesClass: String) {
         require(postLoadProperty == null || postLoadMethod != null) {
             "Bindings spec '$nativesClass': postLoadMethod is required when postLoadProperty is set"
         }
-        require(postLoadProperty == null || !postLoadProperty.isNullOrBlank()) {
+        require(postLoadProperty == null || postLoadProperty.isNotBlank()) {
             "Bindings spec '$nativesClass': postLoadProperty must not be blank"
         }
 
-        val models = functions.map { it.toModel() }
-
         val seenFnNames = HashSet<String>()
         val seenCSymbols = HashMap<String, List<String>>()
-        for (fn in models) {
+        for (fn in functions) {
+            validateFunction(fn)
             require(seenFnNames.add(fn.name)) {
                 "Bindings spec '$nativesClass': duplicate function name '${fn.name}'"
             }
@@ -226,7 +208,7 @@ class JgdtBindingsSpec(val nativesClass: String) {
         }
 
         if (postLoadProperty != null) {
-            val hookFn = models.find { it.name == postLoadMethod }
+            val hookFn = functions.find { it.name == postLoadMethod }
             require(hookFn != null) {
                 "Bindings spec '$nativesClass': postLoadMethod '$postLoadMethod' is not declared"
             }
@@ -240,13 +222,75 @@ class JgdtBindingsSpec(val nativesClass: String) {
             "Bindings spec '$nativesClass': headerDoc must not contain '*/'"
         }
 
-        return BindingsModel(
-            nativesClass = nativesClass,
-            postLoadProperty = postLoadProperty,
-            postLoadMethod = postLoadMethod,
-            functions = models,
-            headerDoc = normalizedDoc,
-        )
+        return if (normalizedDoc == headerDoc) this else copy(headerDoc = normalizedDoc)
+    }
+
+    private fun validateFunction(fn: BindingFnModel) {
+        require(IDENT_REGEX.matches(fn.name)) {
+            "Invalid Java method identifier '${fn.name}'"
+        }
+        require(IDENT_REGEX.matches(fn.cSymbol)) {
+            "Invalid C symbol identifier '${fn.cSymbol}' on fn '${fn.name}'"
+        }
+        val ret = fn.returns
+        if (ret is OwnedUtf8) {
+            require(IDENT_REGEX.matches(ret.freeSymbol)) {
+                "Invalid freeSymbol identifier '${ret.freeSymbol}' on fn '${fn.name}'"
+            }
+        }
+        val seenParams = HashSet<String>()
+        for (p in fn.params) {
+            require(IDENT_REGEX.matches(p.name)) {
+                "Invalid parameter identifier '${p.name}' on fn '${fn.name}'"
+            }
+            require(seenParams.add(p.name)) {
+                "Duplicate parameter name '${p.name}' on fn '${fn.name}'"
+            }
+            when (val t = p.type) {
+                is InSpan -> require(t.stackMax == null || t.stackMax > 0) {
+                    "InSpan parameter '${p.name}' on fn '${fn.name}' requires stackMax > 0"
+                }
+                is OutSpan -> require(t.fixedLen > 0) {
+                    "OutSpan parameter '${p.name}' on fn '${fn.name}' requires fixedLen > 0"
+                }
+                else -> Unit
+            }
+        }
+        if (ret == ScalarReturn.I32 || ret == ScalarReturn.U32) {
+            for (p in fn.params) {
+                val hasSilentZeroGuard = when (val t = p.type) {
+                    is StringParam -> !t.nullable
+                    is InSpan -> !t.nullable || t.stackMax != null
+                    is OutSpan -> !t.nullable
+                    is DirectBufferParam -> true
+                    is ScalarType -> false
+                }
+                require(!hasSilentZeroGuard) {
+                    "fn '${fn.name}' returns $ret where default 0 can mean success (e.g. HRESULT/status); " +
+                        "parameter '${p.name}' must be nullable without a pre-call default-0 guard " +
+                        "so the C layer can return an explicit error code"
+                }
+            }
+        }
+        when (fn.callMode) {
+            CallMode.STANDARD -> Unit
+            CallMode.CRITICAL -> {
+                require(ret is ScalarReturn) {
+                    "fn '${fn.name}' with CallMode.CRITICAL must return a ScalarReturn"
+                }
+                require(fn.params.all { it.type is ScalarType }) {
+                    "fn '${fn.name}' with CallMode.CRITICAL may only use ScalarType parameters"
+                }
+            }
+            CallMode.CRITICAL_HEAP -> {
+                require(ret is ScalarReturn) {
+                    "fn '${fn.name}' with CallMode.CRITICAL_HEAP must return a ScalarReturn"
+                }
+                require(fn.params.all { it.type is ScalarType || it.type is InSpan || it.type is OutSpan }) {
+                    "fn '${fn.name}' with CallMode.CRITICAL_HEAP may only use ScalarType, InSpan, or OutSpan parameters"
+                }
+            }
+        }
     }
 
     private fun cSignatureKey(fn: BindingFnModel): List<String> = buildList {
@@ -267,121 +311,8 @@ class JgdtBindingsSpec(val nativesClass: String) {
             }
         }
     }
-}
 
-class BindingFnDsl(
-    private val name: String,
-    private val cSymbol: String,
-) {
-    var returns: ReturnType = ScalarReturn.VOID
-    var callMode: CallMode = CallMode.STANDARD
-    val params = mutableListOf<BindingParamModel>()
-
-    fun param(name: String, type: ParamType) {
-        params += BindingParamModel(name, type)
-    }
-
-    fun scalar(name: String, type: ScalarType) = param(name, type)
-
-    fun utf8(name: String, nullable: Boolean = false) =
-        param(name, StringParam(StringEncoding.UTF8, nullable))
-
-    fun utf16(name: String, nullable: Boolean = false) =
-        param(name, StringParam(StringEncoding.UTF16, nullable))
-
-    fun osPath(name: String, nullable: Boolean = false) =
-        param(name, StringParam(StringEncoding.OS_PATH, nullable))
-
-    fun inSpan(
-        name: String,
-        elem: ArrayElem,
-        countArg: Boolean = false,
-        nullable: Boolean = false,
-        stackMax: Int? = null,
-    ) = param(name, InSpan(elem, countArg, nullable, stackMax))
-
-    fun outSpan(
-        name: String,
-        elem: ArrayElem,
-        fixedLen: Int,
-        nullable: Boolean = false,
-    ) = param(name, OutSpan(elem, fixedLen, nullable))
-
-    fun directBuffer(name: String, nullable: Boolean = false, capacityArg: Boolean = false) =
-        param(name, DirectBufferParam(nullable, capacityArg))
-
-    internal fun toModel(): BindingFnModel {
-        require(IDENT_REGEX.matches(name)) {
-            "Invalid Java method identifier '$name'"
-        }
-        require(IDENT_REGEX.matches(cSymbol)) {
-            "Invalid C symbol identifier '$cSymbol' on fn '$name'"
-        }
-        val ret = returns
-        if (ret is OwnedUtf8) {
-            require(IDENT_REGEX.matches(ret.freeSymbol)) {
-                "Invalid freeSymbol identifier '${ret.freeSymbol}' on fn '$name'"
-            }
-        }
-        val seenParams = HashSet<String>()
-        for (p in params) {
-            require(IDENT_REGEX.matches(p.name)) {
-                "Invalid parameter identifier '${p.name}' on fn '$name'"
-            }
-            require(seenParams.add(p.name)) {
-                "Duplicate parameter name '${p.name}' on fn '$name'"
-            }
-            when (val t = p.type) {
-                is InSpan -> require(t.stackMax == null || t.stackMax > 0) {
-                    "InSpan parameter '${p.name}' on fn '$name' requires stackMax > 0"
-                }
-                is OutSpan -> require(t.fixedLen > 0) {
-                    "OutSpan parameter '${p.name}' on fn '$name' requires fixedLen > 0"
-                }
-                else -> Unit
-            }
-        }
-        if (ret == ScalarReturn.I32 || ret == ScalarReturn.U32) {
-            for (p in params) {
-                val hasSilentZeroGuard = when (val t = p.type) {
-                    is StringParam -> !t.nullable
-                    is InSpan -> !t.nullable || t.stackMax != null
-                    is OutSpan -> !t.nullable
-                    is DirectBufferParam -> true
-                    is ScalarType -> false
-                }
-                require(!hasSilentZeroGuard) {
-                    "fn '$name' returns $ret where default 0 can mean success (e.g. HRESULT/status); " +
-                        "parameter '${p.name}' must be nullable without a pre-call default-0 guard " +
-                        "so the C layer can return an explicit error code"
-                }
-            }
-        }
-        when (callMode) {
-            CallMode.STANDARD -> Unit
-            CallMode.CRITICAL -> {
-                require(ret is ScalarReturn) {
-                    "fn '$name' with CallMode.CRITICAL must return a ScalarReturn"
-                }
-                require(params.all { it.type is ScalarType }) {
-                    "fn '$name' with CallMode.CRITICAL may only use ScalarType parameters"
-                }
-            }
-            CallMode.CRITICAL_HEAP -> {
-                require(ret is ScalarReturn) {
-                    "fn '$name' with CallMode.CRITICAL_HEAP must return a ScalarReturn"
-                }
-                require(params.all { it.type is ScalarType || it.type is InSpan || it.type is OutSpan }) {
-                    "fn '$name' with CallMode.CRITICAL_HEAP may only use ScalarType, InSpan, or OutSpan parameters"
-                }
-            }
-        }
-        return BindingFnModel(
-            name = name,
-            cSymbol = cSymbol,
-            returns = ret,
-            callMode = callMode,
-            params = params.toList(),
-        )
+    companion object {
+        internal val IDENT_REGEX = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
     }
 }

@@ -34,7 +34,13 @@ class JgdtZigJniPlugin : Plugin<Project> {
     override fun apply(project: Project) {
         project.pluginManager.apply(JgdtJavaLibraryPlugin::class.java)
 
-        val jgdtNative = project.extensions.create("jgdtNative", JgdtNativeExtension::class.java)
+        val jgdtNative = project.extensions.create("jgdtNative", JgdtNativeExtension::class.java).apply {
+            moduleName.convention(project.name)
+            libraryName.convention(moduleName.map { "jgdt_$it" })
+            nativePackage.convention(moduleName.map { "${project.group}.$it" })
+            bindingsFile.convention(project.layout.projectDirectory.file("bindings.jgdt"))
+            packagingMode.convention(PackagingMode.EMBEDDED)
+        }
 
         val libsCatalog = project.extensions.getByType(VersionCatalogsExtension::class.java).named("libs")
         val pinnedZigVersion = libsCatalog.findVersion("zig").get().requiredVersion
@@ -51,18 +57,15 @@ class JgdtZigJniPlugin : Plugin<Project> {
         }
 
         val generateNativeLoader = project.tasks.register("generateNativeLoader", GenerateNativeLoaderTask::class.java) {
-            templateFile.set(
-                project.rootProject.layout.projectDirectory.file("shared-native-loader/src/main/java/NativeLoader.java.template")
-            )
             targetPackage.set(jgdtNative.nativePackage)
             outputDir.set(project.layout.buildDirectory.dir("generated/sources/native-loader/java/main"))
         }
 
         val generateBindings = project.tasks.register("generateBindings", GenerateBindingsTask::class.java) {
-            spec.set(jgdtNative.bindingsSpec)
+            bindingsFile.set(jgdtNative.bindingsFile)
             nativePackage.set(jgdtNative.nativePackage)
             libraryName.set(jgdtNative.libraryName)
-            zigModule.set(jgdtNative.zigModule)
+            moduleName.set(jgdtNative.moduleName)
             javaMainDir.set(project.layout.buildDirectory.dir(GENERATED_JAVA_MAIN_DIR_REL))
             java25Dir.set(project.layout.buildDirectory.dir(GENERATED_JAVA25_DIR_REL))
             jniCDir.set(project.layout.buildDirectory.dir(GENERATED_JNI_C_DIR_REL))
@@ -134,43 +137,25 @@ class JgdtZigJniPlugin : Plugin<Project> {
             if (direct.isDirectory) direct else File(File(javaHome).parentFile, "include")
         }
 
-        val nativeBuildDir = project.rootProject.layout.projectDirectory.dir("native")
-        val commonIncludeDir = nativeBuildDir.dir("common")
+        val sharedNativeDir = project.isolated.rootProject.projectDirectory.dir("native")
+        val moduleNativeDir = project.layout.projectDirectory.dir("native")
+        val moduleBuildFile = moduleNativeDir.file("build.zig")
+        val moduleBuildZonFile = moduleNativeDir.file("build.zig.zon")
         val zigGlobalCache = File(project.gradle.gradleUserHomeDir, "caches/jgdt-zig-build-cache")
         val zigPkgDir = File(project.gradle.gradleUserHomeDir, "caches/jgdt-zig-pkg")
 
         val fetchNativeDeps = project.tasks.register("fetchNativeDeps", FetchNativeDepsTask::class.java) {
+            group = "build"
+            description = "Fetches upstream Zig package dependencies for this module."
             usesService(zigToolchainService)
             zigService.set(zigToolchainService)
             zigVersion.set(pinnedZigVersion)
             zigExecutableOverride.set(zigExecutableProp)
-            fetchAll.set(false)
-            zigModule.set(jgdtNative.zigModule)
-            buildFile.set(nativeBuildDir.file("build.zig"))
-            buildZonFile.set(nativeBuildDir.file("build.zig.zon"))
+            buildFile.set(moduleBuildFile)
+            buildZonFile.set(moduleBuildZonFile)
             zigGlobalCacheDir.set(zigGlobalCache)
             zigLocalCacheDir.set(project.layout.buildDirectory.dir("tmp/zig-local-cache-fetch"))
             this.zigPkgDir.set(zigPkgDir)
-        }
-
-        // Single-shot pre-warm for CI / offline prep: pulls every lazy dep in
-        // build.zig.zon with one zig invocation. Registered once on the root
-        // project since all module plugins share the same fetch target.
-        if (project.rootProject.tasks.findByName("fetchAllNativeDeps") == null) {
-            project.rootProject.tasks.register("fetchAllNativeDeps", FetchNativeDepsTask::class.java) {
-                group = "build"
-                description = "Fetches every lazy Zig package dependency (zig build --fetch=all)."
-                usesService(zigToolchainService)
-                zigService.set(zigToolchainService)
-                zigVersion.set(pinnedZigVersion)
-                zigExecutableOverride.set(zigExecutableProp)
-                fetchAll.set(true)
-                buildFile.set(nativeBuildDir.file("build.zig"))
-                buildZonFile.set(nativeBuildDir.file("build.zig.zon"))
-                zigGlobalCacheDir.set(zigGlobalCache)
-                zigLocalCacheDir.set(project.rootProject.layout.buildDirectory.dir("tmp/zig-local-cache-fetch-all"))
-                this.zigPkgDir.set(zigPkgDir)
-            }
         }
 
         val compileTasks = activeTargets.map { target ->
@@ -182,12 +167,12 @@ class JgdtZigJniPlugin : Plugin<Project> {
                 zigVersion.set(pinnedZigVersion)
                 zigExecutableOverride.set(zigExecutableProp)
                 this.target.set(target)
-                zigModule.set(jgdtNative.zigModule)
+                moduleName.set(jgdtNative.moduleName)
                 libraryBaseName.set(jgdtNative.libraryName)
-                buildFile.set(nativeBuildDir.file("build.zig"))
-                buildZonFile.set(nativeBuildDir.file("build.zig.zon"))
-                this.commonIncludeDir.set(commonIncludeDir)
-                nativeSourceDir.set(project.layout.projectDirectory.dir("native"))
+                buildFile.set(moduleBuildFile)
+                buildZonFile.set(moduleBuildZonFile)
+                this.sharedNativeDir.set(sharedNativeDir)
+                nativeSourceDir.set(moduleNativeDir)
                 jniCDir.set(generateBindings.flatMap { it.jniCDir })
                 cAbiDir.set(generateBindings.flatMap { it.cAbiDir })
                 jniHeadersDir.set(compileJavaTask.flatMap { it.options.headerOutputDirectory })

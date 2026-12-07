@@ -42,7 +42,7 @@ tasks.named<JavaExec>("run") {
     if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_24)) {
         jvmArgs("--enable-native-access=ALL-UNNAMED")
     }
-    val localAftermathSdkDir = rootProject.file(".local-sdks/aftermath")
+    val localAftermathSdkDir = isolated.rootProject.projectDirectory.file(".local-sdks/aftermath").asFile
     if (localAftermathSdkDir.isDirectory && System.getProperty("jgdt.aftermath.path") == null) {
         systemProperty("jgdt.aftermath.path", localAftermathSdkDir.absolutePath)
     }

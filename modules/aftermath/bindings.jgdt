@@ -1,0 +1,28 @@
+/// Plain-C ABI for jgdt_aftermath: consumed by the Java 25+ Panama FFM fast path
+/// and by the thin JNI shell in jgdt_aftermath_jni.c. No JNI types appear here.
+
+class AftermathNatives
+c_prefix jgdt_aftermath_
+
+fn nativeAttach() -> handle
+fn nativeLoadDefault() -> handle
+fn nativeLoadPath(explicitPath: os_path) -> handle
+fn nativeSetApiVersionOverride(version: u32)
+fn nativeGetNegotiatedApiVersion(handle: handle) -> u32
+fn nativeEnableGpuCrashDumps(handle: handle, dumpDir: os_path?, watchedApis: u32, featureFlags: u32) -> i32
+fn nativeDisableGpuCrashDumps(handle: handle) -> i32
+fn nativeSetDescription(key: u32, value: utf8?)
+fn nativeClearDescriptions()
+fn nativeGetCrashDumpStatus(handle: handle) -> i32
+fn nativeGetDumpCount() -> i32
+fn nativeGetLastDumpPath() -> owned<utf8>(jgdt_aftermath_free_string)
+fn nativeRecordMarker(label: utf8) -> u64
+fn nativeResolveRecordedMarker(markerId: u64) -> owned<utf8>(jgdt_aftermath_free_string)
+fn nativeDx12Initialize(handle: handle, featureFlags: u32, d3d12Device: u64) -> i32
+fn nativeDx12CreateContextHandle(handle: handle, d3d12CommandList: u64) -> handle
+fn nativeReleaseContextHandle(handle: handle, contextHandle: handle) -> i32
+fn nativeSetEventMarker(handle: handle, contextHandle: handle, label: utf8?) -> i32
+fn nativeSetEventMarkerId(handle: handle, contextHandle: handle, markerId: u64) -> i32
+fn nativeDx12RegisterResource(handle: handle, d3d12Resource: u64) -> handle
+fn nativeDx12UnregisterResource(handle: handle, resourceHandle: handle) -> i32
+fn nativeDecodeToJson(handle: handle, dumpData: in<u8>(count)?, decoderFlags: u32, formatterFlags: u32) -> owned<utf8>(jgdt_aftermath_free_string)

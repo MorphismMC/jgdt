@@ -40,6 +40,19 @@ enum class NativeTarget(
         }
 
     companion object {
+        val ALL: Set<NativeTarget> = entries.toSet()
+
+        val WINDOWS: Set<NativeTarget> = setOf(WINDOWS_X86_64, WINDOWS_AARCH64)
+
+        val MACOS: Set<NativeTarget> = setOf(MACOS_X86_64, MACOS_AARCH64)
+
+        val WINDOWS_AND_LINUX: Set<NativeTarget> = setOf(
+            WINDOWS_X86_64,
+            WINDOWS_AARCH64,
+            LINUX_X86_64,
+            LINUX_AARCH64,
+        )
+
         fun currentHost(): NativeTarget? {
             val osName = System.getProperty("os.name", "").lowercase(Locale.ROOT)
             val osArch = System.getProperty("os.arch", "").lowercase(Locale.ROOT)

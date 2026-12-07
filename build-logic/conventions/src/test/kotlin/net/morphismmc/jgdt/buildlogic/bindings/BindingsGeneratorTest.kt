@@ -1,10 +1,14 @@
 package net.morphismmc.jgdt.buildlogic.bindings
 
-import net.morphismmc.jgdt.buildlogic.bindings.specs.BindingSpecs
+import net.morphismmc.jgdt.buildlogic.bindings.emitters.CHeaderEmitter
+import net.morphismmc.jgdt.buildlogic.bindings.emitters.Java25FfmEmitter
+import net.morphismmc.jgdt.buildlogic.bindings.emitters.Java8Emitter
+import net.morphismmc.jgdt.buildlogic.bindings.emitters.JniCEmitter
 import net.morphismmc.jgdt.buildlogic.tasks.GenerateBindingsTask
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -19,73 +23,77 @@ class BindingsGeneratorTest {
     }
 
     @Test
-    fun allModuleSpecsGenerateConsistentFourArtifacts(@TempDir tempDir: File) {
-        val task = createTask()
-        val modules = listOf(
-            Triple("aftermath", "net.morphismmc.jgdt.aftermath", "jgdt_aftermath"),
-            Triple("itt", "net.morphismmc.jgdt.itt", "jgdt_itt"),
-            Triple("nvtx", "net.morphismmc.jgdt.nvtx", "jgdt_nvtx"),
-            Triple("pix", "net.morphismmc.jgdt.pix", "jgdt_pix"),
-            Triple("renderdoc", "net.morphismmc.jgdt.renderdoc", "jgdt_renderdoc"),
-            Triple("signpost", "net.morphismmc.jgdt.signpost", "jgdt_signpost"),
-            Triple("tracy", "net.morphismmc.jgdt.tracy", "jgdt_tracy"),
-        )
-        for ((mod, pkg, libName) in modules) {
-            val model = BindingSpecs.forModule(mod)
-            val modRoot = File(tempDir, mod)
-            task.spec.set(model)
-            task.nativePackage.set(pkg)
-            task.libraryName.set(libName)
-            task.zigModule.set(mod)
-            task.javaMainDir.set(File(modRoot, "java8"))
-            task.java25Dir.set(File(modRoot, "java25"))
-            task.jniCDir.set(File(modRoot, "jni-c"))
-            task.cAbiDir.set(File(modRoot, "c-abi"))
-            task.generate()
+    fun parsesDocsCommentsPrefixDerivationAndAllParameterTypes() {
+        val spec = """
+            /// Line one of ABI doc.
+            ///
+            /// Line two of ABI doc.
 
-            val pkgPath = pkg.replace('.', '/')
-            val java8 = File(modRoot, "java8/$pkgPath/${model.nativesClass}.java").readText()
-            val java25 = File(modRoot, "java25/$pkgPath/${model.nativesClass}.java").readText()
-            val jniC = File(modRoot, "jni-c/jgdt_${mod}_jni.c").readText()
-            val header = File(modRoot, "c-abi/jgdt_$mod.h").readText()
+            class DemoNatives
+            c_prefix jgdt_demo_
 
-            assertTrue(java8.contains("private static final boolean LOADED = initLoaded();"))
-            assertTrue(java25.contains("private static final boolean FFM_ACTIVE = initFfmActive();"))
-            assertTrue(jniC.contains("#include \"jgdt_$mod.h\""))
-            assertTrue(jniC.contains("#include \"jgdt_jni.h\""))
-            assertTrue(header.contains("#include \"jgdt_export.h\""))
-            if (mod == "tracy") {
-                assertTrue(header.contains("intern their string argument"))
-                val byName = model.functions.associateBy { it.name }
-                assertEquals(CallMode.STANDARD, byName.getValue("nativeZoneBegin").callMode)
-                assertEquals(CallMode.STANDARD, byName.getValue("nativeFrameMarkPtr").callMode)
-                assertEquals(CallMode.STANDARD, byName.getValue("nativeFrameMarkStartPtr").callMode)
-                assertEquals(CallMode.STANDARD, byName.getValue("nativeFrameMarkEndPtr").callMode)
-            }
-            if (mod == "pix") {
-                assertTrue(header.contains("wchar_t"))
-            }
-            for (fn in model.functions) {
-                assertTrue(header.contains("${fn.cSymbol}("), "Missing ${fn.cSymbol} in $mod header")
-                assertTrue(java8.contains("${fn.name}("), "Missing ${fn.name} in $mod Java 8")
-                assertTrue(java25.contains("${fn.name}("), "Missing ${fn.name} in $mod Java 25")
-            }
-        }
+            // Regular comment
+            @post_load("jgdt.demo.path")
+            fn nativeSetPath(path: os_path) // trailing comment
+
+            fn nativeSetGLObjectAnnotationString(glName: u32, key: utf8?) -> i32
+            fn nativeLaunchReplayUI(d3d12Device: u64, vec: in<f32>(count, stack=8)?)
+            fn nativeDx12Initialize(flags: u32) -> i32
+            @critical fn nativeLeaf(a: i16, b: u8, c: bool) -> handle
+            @critical_heap fn nativeSpan(out4: out<i32, 4>, flags: i64) -> f64
+            @c("custom_submit") fn nativeSubmit(buf: buffer(capacity)?, label: utf16) -> borrowed<utf8>
+            fn nativeAllocName(id: f32) -> owned<utf8>(jgdt_demo_free)
+        """.trimIndent()
+
+        val model = BindingsParser.parse(spec, "demo.jgdt")
+        assertEquals("DemoNatives", model.nativesClass)
+        assertEquals("jgdt.demo.path", model.postLoadProperty)
+        assertEquals("nativeSetPath", model.postLoadMethod)
+        assertEquals("Line one of ABI doc.\n\nLine two of ABI doc.", model.headerDoc)
+        assertEquals(8, model.functions.size)
+
+        val byName = model.functions.associateBy { it.name }
+        assertEquals("jgdt_demo_set_path", byName.getValue("nativeSetPath").cSymbol)
+        assertEquals("jgdt_demo_set_gl_object_annotation_string", byName.getValue("nativeSetGLObjectAnnotationString").cSymbol)
+        assertEquals("jgdt_demo_launch_replay_ui", byName.getValue("nativeLaunchReplayUI").cSymbol)
+        assertEquals("jgdt_demo_dx12_initialize", byName.getValue("nativeDx12Initialize").cSymbol)
+        assertEquals("custom_submit", byName.getValue("nativeSubmit").cSymbol)
+
+        assertEquals(CallMode.CRITICAL, byName.getValue("nativeLeaf").callMode)
+        assertEquals(CallMode.CRITICAL_HEAP, byName.getValue("nativeSpan").callMode)
+        assertEquals(CallMode.STANDARD, byName.getValue("nativeSubmit").callMode)
+
+        val vecParam = byName.getValue("nativeLaunchReplayUI").params[1].type as InSpan
+        assertEquals(ArrayElem.F32, vecParam.elem)
+        assertTrue(vecParam.countArg)
+        assertTrue(vecParam.nullable)
+        assertEquals(8, vecParam.stackMax)
+
+        val outParam = byName.getValue("nativeSpan").params[0].type as OutSpan
+        assertEquals(ArrayElem.I32, outParam.elem)
+        assertEquals(4, outParam.fixedLen)
+        assertFalse(outParam.nullable)
+
+        val bufParam = byName.getValue("nativeSubmit").params[0].type as DirectBufferParam
+        assertTrue(bufParam.nullable)
+        assertTrue(bufParam.capacityArg)
+        assertEquals(BorrowedUtf8, byName.getValue("nativeSubmit").returns)
+        assertEquals(OwnedUtf8("jgdt_demo_free"), byName.getValue("nativeAllocName").returns)
     }
 
     @Test
     fun emitsJniEscapingU8WideningOutSpanNonVoidReturnAndOwnedUtf8Free() {
-        val model = bindingsSpec("Demo_Natives") {
-            fn("native_do_work", "demo_do_work") {
-                returns = OwnedUtf8("demo_free")
-                scalar("b", ScalarType.U8)
-                outSpan("out2", ArrayElem.I32, fixedLen = 2)
-            }
-        }
-        val task = createTask()
-        val header = task.emitCHeader("demo", model)
-        val java25 = task.emitJava25("net.example.my_pkg", "Demo_Natives", "jgdt_demo", model)
-        val jniC = task.emitJniC("net.example.my_pkg", "Demo_Natives", "demo", model)
+        val model = BindingsParser.parse(
+            """
+            class Demo_Natives
+            @c("demo_do_work")
+            fn native_do_work(b: u8, out2: out<i32, 2>) -> owned<utf8>(demo_free)
+            """.trimIndent(),
+        )
+
+        val header = CHeaderEmitter.emit("demo", model)
+        val java25 = Java25FfmEmitter.emit("net.example.my_pkg", "Demo_Natives", "jgdt_demo", model)
+        val jniC = JniCEmitter.emit("net.example.my_pkg", "Demo_Natives", "demo", model)
 
         assertTrue(header.contains("JGDT_EXPORT char *demo_do_work(int32_t b, int32_t *out2);"))
         assertTrue(header.contains("JGDT_EXPORT void demo_free(char *ptr);"))
@@ -105,19 +113,15 @@ class BindingsGeneratorTest {
 
     @Test
     fun emitsCriticalAndCriticalHeapModesCorrectly() {
-        val model = bindingsSpec("FastNatives") {
-            fn("nativeScalarLeaf", "fast_scalar") {
-                returns = ScalarReturn.I32
-                callMode = CallMode.CRITICAL
-                scalar("x", ScalarType.I32)
-            }
-            fn("nativeArrayLeaf", "fast_array") {
-                callMode = CallMode.CRITICAL_HEAP
-                outSpan("out2", ArrayElem.U64, fixedLen = 2)
-            }
-        }
-        val task = createTask()
-        val java25 = task.emitJava25("net.example", "FastNatives", "jgdt_fast", model)
+        val model = BindingsParser.parse(
+            """
+            class FastNatives
+            c_prefix fast_
+            @critical fn nativeScalar(x: i32) -> i32
+            @critical_heap fn nativeArray(out2: out<u64, 2>)
+            """.trimIndent(),
+        )
+        val java25 = Java25FfmEmitter.emit("net.example", "FastNatives", "jgdt_fast", model)
 
         assertTrue(java25.contains("downcall(\"fast_scalar\", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT), 1);"))
         assertTrue(java25.contains("downcall(\"fast_array\", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS), 2);"))
@@ -127,17 +131,16 @@ class BindingsGeneratorTest {
 
     @Test
     fun emitsDirectBufferCapacityArgAndLosslessUtf16Helper() {
-        val model = bindingsSpec("MediaNatives") {
-            fn("nativeSubmit", "media_submit") {
-                directBuffer("buf", capacityArg = true)
-                utf16("label")
-                osPath("path")
-            }
-        }
-        val task = createTask()
-        val header = task.emitCHeader("media", model)
-        val jniC = task.emitJniC("net.example", "MediaNatives", "media", model)
-        val java25 = task.emitJava25("net.example", "MediaNatives", "jgdt_media", model)
+        val model = BindingsParser.parse(
+            """
+            class MediaNatives
+            c_prefix media_
+            fn nativeSubmit(buf: buffer(capacity), label: utf16, path: os_path)
+            """.trimIndent(),
+        )
+        val header = CHeaderEmitter.emit("media", model)
+        val jniC = JniCEmitter.emit("net.example", "MediaNatives", "media", model)
+        val java25 = Java25FfmEmitter.emit("net.example", "MediaNatives", "jgdt_media", model)
 
         assertTrue(header.contains("JGDT_EXPORT void media_submit(const void *buf, int64_t bufCap, const uint16_t *label, const jgdt_os_char_t *path);"))
         assertTrue(jniC.contains("GetDirectBufferCapacity(env, buf)"))
@@ -149,73 +152,75 @@ class BindingsGeneratorTest {
     }
 
     @Test
-    fun validationRejectsInvalidSpecs() {
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                fn("dup", "c_a")
-                fn("dup", "c_b")
-            }
+    fun taskGeneratesAllFourSynchronizedArtifactsFromBindingsFile(@TempDir tempDir: File) {
+        val jbl = File(tempDir, "bindings.jgdt")
+        jbl.writeText(
+            """
+            /// Sample header doc.
+            class SampleNatives
+            c_prefix jgdt_sample_
+
+            @post_load("jgdt.sample.path")
+            fn nativeInit(path: os_path)
+            @critical fn nativePing(id: i32) -> bool
+            """.trimIndent(),
+        )
+
+        val task = createTask()
+        task.bindingsFile.set(jbl)
+        task.nativePackage.set("net.morphismmc.jgdt.sample")
+        task.libraryName.set("jgdt_sample")
+        task.moduleName.set("sample")
+        task.javaMainDir.set(File(tempDir, "java8"))
+        task.java25Dir.set(File(tempDir, "java25"))
+        task.jniCDir.set(File(tempDir, "jni-c"))
+        task.cAbiDir.set(File(tempDir, "c-abi"))
+        task.generate()
+
+        val java8 = File(tempDir, "java8/net/morphismmc/jgdt/sample/SampleNatives.java").readText()
+        val java25 = File(tempDir, "java25/net/morphismmc/jgdt/sample/SampleNatives.java").readText()
+        val jniC = File(tempDir, "jni-c/jgdt_sample_jni.c").readText()
+        val header = File(tempDir, "c-abi/jgdt_sample.h").readText()
+
+        assertTrue(header.contains("/* Sample header doc. */"))
+        assertTrue(header.contains("JGDT_EXPORT void jgdt_sample_init(const jgdt_os_char_t *path);"))
+        assertTrue(header.contains("JGDT_EXPORT int32_t jgdt_sample_ping(int32_t id);"))
+        assertTrue(java8.contains("private static final boolean LOADED = initLoaded();"))
+        assertTrue(java8.contains("System.getProperty(\"jgdt.sample.path\")"))
+        assertTrue(java25.contains("private static final boolean FFM_ACTIVE = initFfmActive();"))
+        assertTrue(java25.contains("Linker.Option.critical(false)"))
+        assertTrue(jniC.contains("#include \"jgdt_sample.h\""))
+        assertTrue(jniC.contains("#include \"jgdt_jni.h\""))
+        assertNull(BindingsParser.parse("class Minimal\n@c(\"min_ping\") fn ping()").headerDoc)
+    }
+
+    @Test
+    fun parserAndModelValidationRejectInvalidSpecs() {
+        val invalidSpecs = listOf(
+            "fn noClass()",
+            "class Empty",
+            "class Bad\nfn missingPrefix()",
+            "class Bad\n@unknown fn f()",
+            "class Bad\n@critical @critical_heap fn f()",
+            "class Bad\n@critical(1) fn f()",
+            "class Bad\n@c(\"a\") fn f(x: unknown_type)",
+            "class Bad\n@c(\"a\") fn f(x: in<u8>(bogus))",
+            "class Bad\n@c(\"a\") fn f(x: i32?)",
+            "class Bad\n@c(\"a\") fn dup()\n@c(\"b\") fn dup()",
+            "class Bad\n@c(\"same\") fn a()\n@c(\"same\") fn b(x: i32)",
+            "class Bad\n@critical @c(\"a\") fn badCrit(s: utf8)",
+            "class Bad\n@critical_heap @c(\"a\") fn badCritHeap(buf: buffer)",
+            "class Bad\n@post_load(\"p1\") @c(\"a\") fn f1(s: utf8)\n@post_load(\"p2\") @c(\"b\") fn f2(s: utf8)",
+            "class Bad\n@post_load(\"p\") @c(\"a\") fn badHook(x: i32)",
+            "class Bad\n@c(\"a\") fn badOut(arr: out<i32, 0>)",
+            "class Bad\n@c(\"a\") fn badStack(arr: in<i32>(stack=0))",
+            "class Bad\n@c(\"a\") fn badI32NonNullStr(key: utf8) -> i32",
+            "class Bad\n@c(\"a\") fn badI32StackMax(vec: in<i32>(stack=4)?) -> i32",
+            "class Bad\n@c(\"a\") fn badU32OutSpan(out2: out<i32, 2>) -> u32",
+            "/// bad */ comment\nclass Bad\n@c(\"a\") fn ok()",
+        )
+        for (spec in invalidSpecs) {
+            assertThrows(IllegalArgumentException::class.java, { BindingsParser.parse(spec, "bad.jgdt") }, spec)
         }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                fn("badCrit", "c_a") {
-                    callMode = CallMode.CRITICAL
-                    utf8("s")
-                }
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                fn("badCritHeap", "c_a") {
-                    callMode = CallMode.CRITICAL_HEAP
-                    directBuffer("buf")
-                }
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                postLoadProperty = "demo.prop"
-                postLoadMethod = "missingFn"
-                fn("other", "c_other")
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                fn("badOut", "c_a") {
-                    outSpan("arr", ArrayElem.I32, fixedLen = 0)
-                }
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                fn("badI32NonNullStr", "c_a") {
-                    returns = ScalarReturn.I32
-                    utf8("key")
-                }
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                fn("badI32StackMax", "c_a") {
-                    returns = ScalarReturn.I32
-                    inSpan("vec", ArrayElem.I32, nullable = true, stackMax = 4)
-                }
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                fn("badU32OutSpan", "c_a") {
-                    returns = ScalarReturn.U32
-                    outSpan("out", ArrayElem.I32, fixedLen = 2)
-                }
-            }
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            bindingsSpec("Bad") {
-                headerDoc = "bad */ comment"
-                fn("ok", "c_ok")
-            }
-        }
-        assertEquals("IttNatives", BindingSpecs.forModule("itt").nativesClass)
     }
 }

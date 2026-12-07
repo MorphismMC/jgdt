@@ -3,7 +3,6 @@ plugins {
     id("jgdt.publish")
 }
 
-base.archivesName.set("jgdt-profiler")
 description = "Optional zero-transitive-dependency profiler aggregator and JVM telemetry monitor for jgdt"
 
 dependencies {
@@ -14,12 +13,4 @@ dependencies {
     testImplementation(project(":modules:signpost"))
     testImplementation(project(":modules:jfr"))
     testRuntimeOnly(project(path = ":modules:tracy", configuration = "hostNativeRuntime"))
-    testImplementation(libs.junit.jupiter)
-    testRuntimeOnly(libs.junit.platform.launcher)
-}
-
-tasks.named<Jar>("jar") {
-    manifest {
-        attributes("Automatic-Module-Name" to "net.morphismmc.jgdt.profiler")
-    }
 }

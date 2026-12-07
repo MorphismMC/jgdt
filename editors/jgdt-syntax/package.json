@@ -1,0 +1,37 @@
+{
+  "name": "jgdt-syntax",
+  "displayName": "JGDT Binding Language (JBL)",
+  "description": "Syntax highlighting for JGDT Binding Language (JBL, .jgdt) files",
+  "version": "0.1.0",
+  "publisher": "morphismmc",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "jgdt",
+        "aliases": [
+          "JGDT Binding Language",
+          "JBL",
+          "jgdt"
+        ],
+        "extensions": [
+          ".jgdt"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "jgdt",
+        "scopeName": "source.jgdt",
+        "path": "./syntaxes/jgdt.tmLanguage.json"
+      }
+    ]
+  }
+}
