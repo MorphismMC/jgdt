@@ -4,6 +4,20 @@ All notable changes to **jgdt** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this repository uses unified [Semantic Versioning](https://semver.org/spec/v2.0.0.html) managed by Release Please (`v<version>`), aligned through `jgdt-bom` (`jgdt-tracy` prefixes its upstream Tracy client version as `0.15.0-<version>`).
 
+## 0.1.0 (2026-12-07)
+
+
+### Features
+
+* **bindings:** generate JNI/FFM bindings and harden native lifecycle ([7a88351](https://github.com/MorphismMC/jgdt/commit/7a8835140ffff5af2bef148f1a637c8af56218ef))
+* **modules:** add signpost, jfr, and aftermath modules ([0eff69a](https://github.com/MorphismMC/jgdt/commit/0eff69a9efa524e5fad7176650a857cd7eb1906d))
+* **release:** add jgdt-bom, unified versioning, and Release Please publishing ([cc52cee](https://github.com/MorphismMC/jgdt/commit/cc52cee6f9d28e47a86d166dc3b1cd45cd284ee5))
+
+
+### Bug Fixes
+
+* **tracy:** expose connectionId and session-guarded GPU APIs ([0170030](https://github.com/MorphismMC/jgdt/commit/0170030188bbce094c9818e0a0ce36952bc3b347))
+
 ## [0.1.0] / tracy [0.15.0-0.1.0] (Unreleased)
 
 ### Added
