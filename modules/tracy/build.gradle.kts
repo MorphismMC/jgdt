@@ -6,6 +6,15 @@ plugins {
     id("jgdt.publish")
 }
 
+val upstreamVersion = findProperty("tracy.upstreamVersion")?.toString()
+    ?: error("Missing tracy.upstreamVersion property")
+val baseVersion = version.toString()
+version = if (baseVersion.startsWith("$upstreamVersion-")) {
+    baseVersion
+} else {
+    "$upstreamVersion-$baseVersion"
+}
+
 description = "Zero-dependency Java 8+ bindings for the Tracy Profiler"
 
 jgdtNative {

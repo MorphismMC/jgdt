@@ -1,0 +1,93 @@
+name: Release Please
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Optional version override to publish (e.g. 0.1.0)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    name: Release Please
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Run Release Please
+        id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+
+  publish:
+    name: Publish Artifacts
+    needs: release-please
+    if: always() && !cancelled() && (needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout release ref
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name || github.ref }}
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Cache Zig toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/jgdt-zig
+          key: jgdt-zig-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Cache Zig upstream packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.gradle/caches/jgdt-zig-pkg
+          key: jgdt-zig-pkg-${{ runner.os }}-${{ hashFiles('modules/*/native/build.zig.zon') }}
+          restore-keys: |
+            jgdt-zig-pkg-${{ runner.os }}-
+
+      - name: Validate Maven credentials secrets
+        env:
+          MAVEN_REPO_USERNAME: ${{ secrets.MORPHISMMC_MAVEN_USERNAME }}
+          MAVEN_REPO_PASSWORD: ${{ secrets.MORPHISMMC_MAVEN_PASSWORD }}
+        run: |
+          if [ -z "${MAVEN_REPO_USERNAME}" ] || [ -z "${MAVEN_REPO_PASSWORD}" ]; then
+            echo "::error::MORPHISMMC_MAVEN_USERNAME and MORPHISMMC_MAVEN_PASSWORD secrets must be configured before publishing."
+            exit 1
+          fi
+
+      - name: Run check and publish to private Maven repository
+        env:
+          MAVEN_REPO_URL: https://repo.morphismmc.net/releases
+          MAVEN_REPO_USERNAME: ${{ secrets.MORPHISMMC_MAVEN_USERNAME }}
+          MAVEN_REPO_PASSWORD: ${{ secrets.MORPHISMMC_MAVEN_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.PGP_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.PGP_SIGNING_PASSWORD }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          args=(:build-logic:conventions:test check publish -Pjgdt.allTargets=true --max-workers=2 --stacktrace)
+          if [ -n "${INPUT_VERSION}" ]; then
+            args+=("-Pversion=${INPUT_VERSION}")
+          fi
+          ./gradlew "${args[@]}"

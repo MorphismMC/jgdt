@@ -4,6 +4,10 @@ plugins {
 
 gradlePlugin {
     plugins {
+        register("jgdtBom") {
+            id = "jgdt.bom"
+            implementationClass = "net.morphismmc.jgdt.buildlogic.JgdtBomPlugin"
+        }
         register("jgdtJavaLibrary") {
             id = "jgdt.java-library"
             implementationClass = "net.morphismmc.jgdt.buildlogic.JgdtJavaLibraryPlugin"

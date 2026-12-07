@@ -2,7 +2,7 @@
 
 All notable changes to **jgdt** are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and each module follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) independently (tags are structured as `<module>/v<version>`; `jgdt-tracy` prefixes its upstream Tracy client version, e.g. `0.15.0-0.1.0`).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this repository uses unified [Semantic Versioning](https://semver.org/spec/v2.0.0.html) managed by Release Please (`v<version>`), aligned through `jgdt-bom` (`jgdt-tracy` prefixes its upstream Tracy client version as `0.15.0-<version>`).
 
 ## [0.1.0] / tracy [0.15.0-0.1.0] (Unreleased)
 

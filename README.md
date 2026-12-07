@@ -30,7 +30,7 @@ with transparent **Java 25+ Panama FFM** Multi-Release acceleration
 
 - **Zero Runtime Dependencies**: Every artifact compiles with `--release 8`, ships an `Automatic-Module-Name` for JPMS, and introduces zero transitive runtime dependencies.
 - **Dual-Runtime Multi-Release JARs (JNI + Java 25 Panama FFM, plus Java 11 JFR)**: Java 8–24 runtimes invoke stack-buffered C11 JNI bindings, while JDK 25+ loads `META-INF/versions/25` classes using `SymbolLookup.libraryLookup` and `Linker.Option.critical(...)` downcalls — **zero JNI overhead on Java 25+**. Pure-Java `jgdt-jfr` ships a Java 8 no-op base with a live `META-INF/versions/11` `jdk.jfr` implementation. Inspect native FFM activation via `<Module>.isFfmActive()`.
-- **Single-Source-of-Truth Codegen**: A typed Kotlin DSL in `build-logic` generates the plain-C ABI header, C11 JNI forwarding shell, Java 8 JNI class, and Java 25 FFM class from one specification.
+- **Single-Source-of-Truth Codegen**: Each native module declares its transport boundary once in JGDT Binding Language (`modules/<mod>/bindings.jgdt`), from which `build-logic` generates the plain-C ABI header, C11 JNI forwarding shell, Java 8 JNI class, and Java 25 FFM class.
 - **Lock-Safe Content-Hashed Extraction**: Bundled natives extract to `${java.io.tmpdir}/jgdt-<user>/<lib>-<sha256>/` with `.sha256` sidecar verification, atomic moves, and owner-only permissions — preventing Windows multi-process DLL locking and shared-`/tmp` collisions.
 - **Graceful No-Op Degradation**: Missing tools or unsupported platforms never throw `UnsatisfiedLinkError`; entry points return safe no-op instances (`isAvailable() == false`).
 
@@ -38,40 +38,49 @@ with transparent **Java 25+ Panama FFM** Multi-Release acceleration
 
 ## Modules
 
-| Module | Artifact (`net.morphismmc.jgdt`) | Version | Upstream SDK | Target Platforms (`x86_64`, `aarch64`) | Packaging |
+| Module | Artifact (`net.morphismmc.jgdt`) | Version Scheme | Upstream SDK | Target Platforms (`x86_64`, `aarch64`) | Packaging |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| [renderdoc](modules/renderdoc/README.md) | `jgdt-renderdoc` | `0.1.0` | `renderdoc_app.h` (`1.0`–`1.7`) | Windows, Linux | Embedded MR-JAR |
-| [tracy](modules/tracy/README.md) | `jgdt-tracy` | `0.15.0-0.1.0` | Tracy `v0.15.0` | Windows, Linux, macOS | MR-JAR + `natives-<os>-<arch>` |
-| [nvtx](modules/nvtx/README.md) | `jgdt-nvtx` | `0.1.0` | NVIDIA NVTX3 `v3.7.0` | Windows, Linux | Embedded MR-JAR |
-| [itt](modules/itt/README.md) | `jgdt-itt` | `0.1.0` | Intel `ittapi` `v3.28.4` | Windows, Linux, macOS | Embedded MR-JAR |
-| [pix](modules/pix/README.md) | `jgdt-pix` | `0.1.0` | `WinPixEventRuntime` `1.0.240308001` | Windows | Embedded MR-JAR |
-| [signpost](modules/signpost/README.md) | `jgdt-signpost` | `0.1.0` | Apple `os_signpost` (`libSystem`) | macOS | Embedded MR-JAR |
-| [jfr](modules/jfr/README.md) | `jgdt-jfr` | `0.1.0` | `jdk.jfr` (`FlightRecorder`) | Pure Java 8+ (11+ active) | Pure Java MR-JAR |
-| [aftermath](modules/aftermath/README.md) | `jgdt-aftermath` | `0.1.0` | NVIDIA Nsight Aftermath (clean-room C ABI) | Windows, Linux | Embedded MR-JAR |
-| [profiler](modules/profiler/README.md) | `jgdt-profiler` | `0.1.0` | `ServiceLoader` facade + JVM telemetry | Pure Java 8+ (all) | Pure Java JAR |
+| `bom` | `jgdt-bom` | `<version>` | — | All | Maven BOM (`java-platform`) |
+| [renderdoc](modules/renderdoc/README.md) | `jgdt-renderdoc` | `<version>` | `renderdoc_app.h` (`1.0`–`1.7`) | Windows, Linux | Embedded MR-JAR |
+| [tracy](modules/tracy/README.md) | `jgdt-tracy` | `0.15.0-<version>` | Tracy `v0.15.0` | Windows, Linux, macOS | MR-JAR + `natives-<os>-<arch>` |
+| [nvtx](modules/nvtx/README.md) | `jgdt-nvtx` | `<version>` | NVIDIA NVTX3 `v3.7.0` | Windows, Linux | Embedded MR-JAR |
+| [itt](modules/itt/README.md) | `jgdt-itt` | `<version>` | Intel `ittapi` `v3.28.4` | Windows, Linux, macOS | Embedded MR-JAR |
+| [pix](modules/pix/README.md) | `jgdt-pix` | `<version>` | `WinPixEventRuntime` `1.0.240308001` | Windows | Embedded MR-JAR |
+| [signpost](modules/signpost/README.md) | `jgdt-signpost` | `<version>` | Apple `os_signpost` (`libSystem`) | macOS | Embedded MR-JAR |
+| [jfr](modules/jfr/README.md) | `jgdt-jfr` | `<version>` | `jdk.jfr` (`FlightRecorder`) | Pure Java 8+ (11+ active) | Pure Java MR-JAR |
+| [aftermath](modules/aftermath/README.md) | `jgdt-aftermath` | `<version>` | NVIDIA Nsight Aftermath (clean-room C ABI) | Windows, Linux | Embedded MR-JAR |
+| [profiler](modules/profiler/README.md) | `jgdt-profiler` | `<version>` | `ServiceLoader` facade + JVM telemetry | Pure Java 8+ (all) | Pure Java JAR |
 
 ---
 
 ## Installation
 
-Add only the backends you need in Gradle (Kotlin DSL):
+Artifacts are published to the MorphismMC Maven repository. Import `jgdt-bom` to align all module versions (including `jgdt-tracy`'s `0.15.0-<version>`):
 
 ```kotlin
+repositories {
+    maven("https://repo.morphismmc.net/releases")
+}
+
 dependencies {
-    implementation("net.morphismmc.jgdt:jgdt-renderdoc:0.1.0")
-    implementation("net.morphismmc.jgdt:jgdt-nvtx:0.1.0")
-    implementation("net.morphismmc.jgdt:jgdt-itt:0.1.0")
-    implementation("net.morphismmc.jgdt:jgdt-pix:0.1.0")
-    implementation("net.morphismmc.jgdt:jgdt-signpost:0.1.0")
-    implementation("net.morphismmc.jgdt:jgdt-jfr:0.1.0")
-    implementation("net.morphismmc.jgdt:jgdt-aftermath:0.1.0")
+    // {x-release-please-start-version}
+    implementation(platform("net.morphismmc.jgdt:jgdt-bom:0.1.0"))
+    // {x-release-please-end-version}
+
+    implementation("net.morphismmc.jgdt:jgdt-renderdoc")
+    implementation("net.morphismmc.jgdt:jgdt-nvtx")
+    implementation("net.morphismmc.jgdt:jgdt-itt")
+    implementation("net.morphismmc.jgdt:jgdt-pix")
+    implementation("net.morphismmc.jgdt:jgdt-signpost")
+    implementation("net.morphismmc.jgdt:jgdt-jfr")
+    implementation("net.morphismmc.jgdt:jgdt-aftermath")
 
     // Optional unified facade (auto-discovers any jgdt backends on the runtime classpath)
-    implementation("net.morphismmc.jgdt:jgdt-profiler:0.1.0")
+    implementation("net.morphismmc.jgdt:jgdt-profiler")
 
-    // Tracy ships native binaries in platform classifier JARs
-    implementation("net.morphismmc.jgdt:jgdt-tracy:0.15.0-0.1.0")
-    runtimeOnly("net.morphismmc.jgdt:jgdt-tracy:0.15.0-0.1.0:natives-windows-x86_64")
+    // Tracy ships native binaries in platform classifier JARs (version managed by jgdt-bom)
+    implementation("net.morphismmc.jgdt:jgdt-tracy")
+    runtimeOnly("net.morphismmc.jgdt:jgdt-tracy::natives-windows-x86_64")
 }
 ```
 
@@ -130,11 +139,11 @@ See each module's README for backend-specific features such as Tracy zero-alloca
 
 ## Architecture
 
-Each native module splits its Java-facing wrapper from a plain-C/C++ core through a declarative Kotlin specification (`BindingSpecs`) that generates all four transport layers in lockstep:
+Each native module splits its Java-facing wrapper from a plain-C/C++ core through a declarative JGDT Binding Language (JBL) specification (`modules/<mod>/bindings.jgdt`) that generates all four transport layers in lockstep:
 
 ```mermaid
 flowchart LR
-    Spec["Kotlin BindingSpec (build-logic)"] --> Gen["GenerateBindingsTask"]
+    Spec["bindings.jgdt (per-module JBL)"] --> Gen["GenerateBindingsTask"]
     Gen --> J8["*Natives.java (Java 8 JNI)"]
     Gen --> J25["*Natives.java (Java 25 Panama FFM)"]
     Gen --> JniC["jgdt_mod_jni.c (C11 JNI shell)"]
@@ -219,7 +228,8 @@ See the [Samples Guide](samples/README.md) for full CLI flags, keyboard controls
 
 ## Contributing & Community
 
-- [Contributing Guide](CONTRIBUTING.md) — toolchain setup, `BindingSpecs` workflow, Spotless formatting, and release tagging
+- [Contributing Guide](CONTRIBUTING.md) — toolchain setup, `bindings.jgdt` workflow, Spotless formatting, and release tagging
+- [Binding Language Spec](docs/binding-language.md) — JGDT Binding Language (JBL) syntax, ABI mapping, and roadmap
 - [Agent Guidelines](AGENTS.md) — repository invariants and conventions for AI coding agents
 - [Security Policy](SECURITY.md) — supported versions, `NativeLoader` trust boundaries, and private vulnerability reporting
 - [Changelog](CHANGELOG.md) — per-module release history

@@ -15,6 +15,7 @@ dependencyResolutionManagement {
 rootProject.name = "jgdt"
 
 include(
+    ":modules:bom",
     ":modules:renderdoc",
     ":modules:nvtx",
     ":modules:tracy",
